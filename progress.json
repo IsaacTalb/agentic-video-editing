@@ -14,12 +14,13 @@
       "id": "00",
       "state": "active",
       "evidence": [
-        "Verified exact upstream MIT pin, pnpm lock, and generated three AssemblyScript modules; native round trip pending."
+        "Verified exact upstream MIT pin, pnpm lock, and generated three AssemblyScript modules; native round trip pending.",
+        "Limited clip/audio FFmpeg proof: full decode of 3.000 s, 72 frames at 24 fps. Not an OpenReel export."
       ],
       "pendingChecks": [
         "Verify real native import/trim/save/reopen and playable export on the pinned editor"
       ],
-      "nextAction": "Verify real native import/trim/save/reopen and playable export on the pinned editor"
+      "nextAction": "Finish the pinned editor web build, then run native browser smoke and codec export check"
     },
     {
       "id": "01",
@@ -69,7 +70,8 @@
       "id": "05",
       "state": "active",
       "evidence": [
-        "Script locks and dry-run diff tested; mocked local planner validation passed."
+        "Script locks and dry-run diff tested; mocked local planner validation passed.",
+        "Opt-in LM Studio browser idea proposals: schema checks, explicit review and no automatic project writes."
       ],
       "pendingChecks": [
         "Add take-level cache/locked timing and integrate local planner"

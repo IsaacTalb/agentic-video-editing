@@ -42,3 +42,17 @@ $env:STUDIO_TEST_SCULTA = "1"
 python -m unittest discover -s tests -p test_optional_providers.py
 Remove-Item Env:STUDIO_TEST_SCULTA
 ```
+
+## Optional LM Studio planning
+
+The local planner returns editable episode JSON only; it never applies a proposal, edits files, calls Google or invokes a tool. It sends only the typed idea and the bundled demo asset names to an OpenAI-compatible server on `127.0.0.1`. Manual editing and offline rendering do not depend on it.
+
+Start the LM Studio local server on IPv4 loopback and load one model that supports JSON-schema output. Confirm its port, then start Studio from the same PowerShell session as these variables:
+
+```powershell
+$env:STUDIO_LOCAL_LLM_ENABLED = "1"
+$env:STUDIO_LOCAL_LLM_PORT = "1234"
+.\start.cmd
+```
+
+Restart Studio if it was already running. If the local model server requires a bearer token, set `STUDIO_LOCAL_LLM_TOKEN` privately in that same process environment. Do not paste a token into a project, browser form or OpenClaw prompt. Turn off planning by removing the enable variable and restarting Studio. No arbitrary host, cloud URL, token from a request or OpenClaw gateway endpoint is accepted. Endpoint and response validation are tested with mock data; the physical laptop and specific models remain to be tested.

@@ -14,6 +14,27 @@ class ImportScopeError(ValueError):
     pass
 
 
+def _canonical_local(path: Path) -> Path:
+    if not path.is_absolute():
+        raise ValueError("An absolute path is required.")
+    if os.name == "nt":
+        if str(path).startswith(("\\\\", "//")) or not path.drive:
+            raise ValueError("Remote or device namespaces are not allowed.")
+        # Folder short names can expand on Windows even with no redirection.
+        # Check reparse attributes on every component before canonicalizing it.
+        for entry in (path, *path.parents):
+            if entry.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise ValueError("Reparse points and junctions are not allowed.")
+        resolved = path.resolve(strict=True)
+        if not resolved.drive or resolved.drive.casefold() != path.drive.casefold():
+            raise ValueError("Cross-drive redirection is not allowed.")
+        return resolved
+    resolved = path.resolve(strict=True)
+    if resolved != path:
+        raise ValueError("Symbolic links and noncanonical paths are not allowed.")
+    return resolved
+
+
 def import_roots() -> list[Path]:
     try:
         path = content_dir(settings.data_root(), "config", "import-roots.json")
@@ -28,10 +49,8 @@ def import_roots() -> list[Path]:
         for root in roots:
             if not isinstance(root, str):
                 raise ValueError()
-            directory = Path(root)
-            if (not directory.is_absolute() or directory.anchor == str(directory)
-                    or directory.resolve(strict=True) != directory or not directory.is_dir()
-                    or (os.name == "nt" and str(directory).startswith("\\\\"))):
+            directory = _canonical_local(Path(root))
+            if directory.anchor == str(directory) or not directory.is_dir():
                 raise ValueError()
             result.append(directory)
         return result
@@ -56,11 +75,11 @@ def _windows_file_path(file) -> Path:
 
 @contextmanager
 def open_approved_file(value):
-    source = Path(value).expanduser().absolute()
-    root = next((directory for directory in import_roots() if source.is_relative_to(directory)), None)
     try:
-        valid = bool(root and source != root and source.resolve(strict=True) == source and source.is_file())
-    except (OSError, RuntimeError):
+        source = _canonical_local(Path(value).expanduser().absolute())
+        root = next((directory for directory in import_roots() if source.is_relative_to(directory)), None)
+        valid = bool(root and source != root and source.is_file())
+    except (OSError, RuntimeError, ValueError):
         valid = False
     if not valid:
         raise ImportScopeError("Choose a regular file inside an approved folder. Links and junctions are not allowed.")

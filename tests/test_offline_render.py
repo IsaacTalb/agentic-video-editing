@@ -71,7 +71,9 @@ class OfflineMP4Tests(unittest.TestCase):
             self.assertEqual(result["reusedShots"],1)
             self.assertEqual(result["masterFrames"],result["frames"]*2)
             self.assertEqual((result["width"],result["height"],result["fps"]),(360,640,12))
-            self.assertEqual(result["durationSeconds"],round(result["masterFrames"]/24,6))
+            # Different FFmpeg MP4 time bases round container duration slightly
+            # differently; exact frame count and audio sample rate are separate checks.
+            self.assertAlmostEqual(result["durationSeconds"],result["masterFrames"]/24,delta=0.001)
             self.assertGreater(result["captionCues"],0)
             self.assertLess(result["audioPeakDbfs"],0)
             self.assertTrue(result["syntheticDialogue"])

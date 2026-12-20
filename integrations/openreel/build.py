@@ -128,6 +128,7 @@ def prepare() -> None:
 
 def build(e2e: bool = False) -> None:
     prepare()
+    print("Pinned OpenReel source verified and patched.", flush=True)
     env = {**os.environ, "COREPACK_HOME": str(SOURCE / ".corepack"),
            "ELECTRON_SKIP_BINARY_DOWNLOAD": "1", "CI": "true",
            "npm_config_store_dir": str(SOURCE / ".pnpm-store"),
@@ -139,18 +140,22 @@ def build(e2e: bool = False) -> None:
     version = call(SOURCE, *pnpm, "--version", env=env, capture=True)
     if version != LOCK["pnpm"]:
         raise SystemExit(f"Expected pinned pnpm {LOCK['pnpm']}, got {version}.")
+    print("Installing the locked OpenReel web workspaces (this can take several minutes).", flush=True)
     call(SOURCE, *pnpm, "--filter", "@openreel/web...", "install", "--frozen-lockfile",
          "--ignore-scripts", "--store-dir", str(SOURCE / ".pnpm-store"), env=env)
     # pnpm 11 may trigger a full-workspace install when running another script
     # after a filtered install, including the Electron app. Invoke the exact
     # locked workspace executables directly, not via another pnpm run.
+    print("Building FFT, WAV and beat WASM.", flush=True)
     core = SOURCE / "packages/core"
     for module, output in (("fft", "fft"), ("wav", "wav"), ("beat-detection", "beat")):
         call(core, "node", "node_modules/assemblyscript/bin/asc.js",
              f"src/wasm/{module}/assembly/index.ts", "-o", f"src/wasm/{module}/build/{output}.wasm",
              "--optimize", "--runtime", "stub", env=env)
     web = SOURCE / "apps/web"
+    print("Type-checking OpenReel and the Studio bridge.", flush=True)
     call(web, "node", "node_modules/typescript/bin/tsc", "--noEmit", env=env)
+    print("Bundling the OpenReel /editor/ route.", flush=True)
     call(web, "node", "node_modules/vite/bin/vite.js", "build", env=env)
     dist = web / "dist"
     local_ffmpeg = SOURCE / "node_modules/@ffmpeg/core/dist/esm"

@@ -74,3 +74,16 @@ browser profile, compares timeline offsets and linked media, and attempts native
 export. Host browser and codec availability vary. A limited three-second FFmpeg
 fallback checks only the fixture cuts and audio and does not pass the native
 export gate. The normal build excludes the upstream test hooks.
+
+### First checkpoint evidence
+
+The exact source, locked install, and all three AssemblyScript WASM outputs were
+verified in the cloud test environment. The complete web build and browser
+import/trim/save/restart/native export did not finish in that environment.
+The native package API and optimistic revision guard were tested independently;
+do not infer editor compatibility from those API tests alone.
+
+A separate three-second synthetic FFmpeg proof passed full decoding: two
+trimmed color clips and one WAV, H.264/AAC, 24 fps, 72 pictures, 48 kHz.
+This only proves that small declared offline subset, not a translator for
+OpenReel effects, nor export of a manually edited timeline.

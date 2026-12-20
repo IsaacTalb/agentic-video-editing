@@ -2,6 +2,7 @@ import { lazy,Suspense,useEffect,useState,type ChangeEvent,type ReactNode } from
 import { createRoot } from "react-dom/client";
 import { assetUrl,get,outputUrl,write,type Asset,type Capabilities,type Episode,type Job,type Project,type Shot,type Summary,type Version } from "./api";
 import {Icon} from "./icons";
+import {LocalPlanner} from "./LocalPlanner";
 import "./style.css";
 
 const ModelPreview=lazy(()=>import("./ModelPreview").then(x=>({default:x.ModelPreview})));
@@ -216,6 +217,7 @@ function App(){
           <Heading eyebrow="LOCAL WORKSPACE" title="Projects" description="Write, assemble and render short videos without leaving this computer." actions={<><label className="button file-button"><input type="file" accept=".json,.txt" onChange={e=>void importProject(e)} disabled={busy}/><Icon name="render"/>Import episode</label>{projectButton}</>}/>
           {creation&&<form className="panel creation" onSubmit={e=>{e.preventDefault();if(title.trim())create(freshEpisode(title.trim()));}}><label htmlFor="new-title">Project title</label><div className="actions"><input id="new-title" autoFocus value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} required placeholder="e.g. A Little Space"/><button className="primary" disabled={busy||!title.trim()}>Create project</button><button type="button" onClick={()=>setCreation(false)}>Cancel</button></div></form>}
           <div className="feature"><div className="feature-art" aria-hidden="true"><i/><i/><i/><i/></div><div><p className="eyebrow">STUDIO / OFFLINE WORKFLOW</p><h2>From first line<br/>to final frame.</h2><p>Start with a script. Keep every take, edit and export in your local project.</p></div><Pill kind="accent">STUDIO v0.1</Pill></div>
+          <LocalPlanner onCreate={create} disabled={busy}/>
           <section className="project-list"><div className="section-heading"><div><p className="eyebrow">LIBRARY</p><h2>{archived?"Archived projects":"Recent projects"}</h2></div><div className="actions"><label className="search"><Icon name="search"/><input aria-label="Search projects" placeholder="Search projects" value={search} onChange={e=>setSearch(e.target.value)}/></label><button aria-pressed={archived} onClick={()=>setArchived(x=>!x)}>{archived?"Active projects":"Archive"}</button></div></div>
           {projects.filter(p=>p.archived===archived&&p.title.toLocaleLowerCase().includes(search.toLocaleLowerCase())).length ?
             <div className="project-grid">{projects.filter(p=>p.archived===archived&&p.title.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map((p,i)=><button key={p.id} className="project-card" disabled={busy} onClick={()=>openProject(p.id)}><div className={`project-thumb theme-${i%3}`}><Icon name="film" width="26" height="26"/><small>{p.archived?"ARCHIVED":"EPISODE"}</small></div><div className="project-card-info"><strong>{p.title}</strong><small>{when(p.updatedAt)}</small><Icon name="arrow"/></div></button>)}</div>:

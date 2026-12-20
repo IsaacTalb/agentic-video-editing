@@ -9,7 +9,7 @@ This is the first offline milestone, not all of v1. The production brief and eve
 | 02 | SQLite projects, immutable revisions, optimistic edits, archive/duplicate/restore, persistent jobs | Portable project packaging and full managed data migration |
 | 03 | Studio workspace with project/task state, script, storyboard, cast, Media/Sound, editor entry, caption and render review | See browser evidence below |
 | 04 | Local file picker/import, protected streaming, SHA-256 deduplication, audition, GLB preview | Full collection versioning, relinking, waveforms and transcoded proxies |
-| 05 | Editable script and shots with change review, slot mapping, lock conflicts, standalone local-model planner | Live model, take-cache/retime integration, richer split/merge and timeline locks |
+| 05 | Editable script and shots with change review, slot mapping, lock conflicts, opt-in LM Studio idea proposals with explicit review/create | Live model, take-cache/retime integration, richer split/merge and timeline locks |
 | 06 | Optional standalone Gemini speech adapter with mocked budget, cache and voice tests | UI/worker opt-in integration and owner-authorized call |
 | 07 | Original offline illustration assets, reusable Sculta mesh experiment and trusted Blender gear template | Full character rigs, rigged animation/export of complete episodes |
 | 08 | Provider-free draft/standard/full-HD profiles, per-shot checkpoints and cancellation | Blender render queue, per-frame recovery, device benchmarks |
@@ -27,7 +27,7 @@ See [Render checks](RENDER.md), [API](API.md), [OpenReel](OPENREEL.md), [Windows
 
 The draft uses original procedural art and synthetic timing audio, not a speech provider or a full rigged 3D performance. The FFmpeg draft renderer does not silently reproduce native timeline effects. If the requested output depends on native edits, use the native editor export and verify it independently.
 
-Run the offline demo before enabling an adapter. Next: complete and verify the native round trip; then bring up the pinned checkout on Windows and run the same independent smoke tests. Do not enter any live API key into chat.
+Run the offline demo before enabling an adapter. Next: finish the pinned editor web build and verify the native round trip; then bring up the pinned checkout on Windows and run the same independent smoke tests. Do not enter any live API key into chat.
 
 ### Offline milestone checks
 
@@ -37,3 +37,5 @@ Run the offline demo before enabling an adapter. Next: complete and verify the n
 - Playable fixture checks: short rooftop draft 360×640 at 12 fps; standards gear 720×1280 at 24 fps (6.333 s); full-HD drop 1080×1920 at 24 fps (2.333 s); 48 kHz AAC and full decode. Attached early rooftop studio preview: 7.917 s, 95 frames. These are demo renders with test audio; not intended as final shorts.
 - Blender 4.3.2 CPU proof: editable 12/24-tooth gear file and a rendered still; verified opposite 2:1 rotations. It is a geometry/animation demo, not a full character-render pipeline.
 - No physical Windows/Edge, GPU, real Gemini, real Whisper model, or live local-model endpoint test was performed. Check CI separately from the tests listed here.
+
+An early CI run revealed two portability issues: legitimate Windows short-name paths were rejected by CLI import, and an FFmpeg version used a different container time base. The correction preserves reparse-point rejection and asserts exact frames plus a small duration tolerance. See the latest workflow for OS-specific results.

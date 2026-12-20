@@ -31,3 +31,10 @@ Run these in the same PowerShell and data-root configuration as the studio. Pref
 If a revision conflict occurs, reload it and review the changes before trying again. Failed or interrupted offline jobs can be resumed through the same ID; paid or unknown external operations must not be retried automatically. Use native OpenReel for manually placed edits and effects. A generated storyboard MP4 is not an export of an edited timeline. Network and paid providers are **off** for the sample job. See [provider status](PROVIDERS.md) before trying one separately.
 
 For an agent-side media import, use `studio.cmd media import --type sfx --file PATH --json` only after the owner configured a local allowed folder in `config/import-roots.json`. See the [API guide](API.md); never request a broad drive root.
+
+For optional local ideas, start LM Studio's OpenAI-compatible server on loopback,
+set `STUDIO_LOCAL_LLM_ENABLED=1` in the environment used to start Studio, and
+restart Studio. The Projects tab can discover and select a model, then show an
+editable JSON proposal. Review it before creating a project. This is not
+connected to OpenClaw's existing gateway, has no access to your files, and does
+not submit render jobs or save changes automatically.

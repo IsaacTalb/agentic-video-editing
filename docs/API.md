@@ -14,3 +14,9 @@ The API is bound to the one configured loopback address. Use the launcher as the
 ### Scoped file import from the CLI
 
 Browser file selection always imports the chosen local copy. CLI imports are off until the owner writes a UTF-8 JSON array of absolute, non-linked local directories to `config/import-roots.json` inside the Studio data folder. Example contents: `["D:\\Video Inbox"]`. Only authorize the media folders the agent needs, never an entire drive or the OpenClaw configuration directory. Then run `studio.cmd media import --type sfx --file "D:\Video Inbox\bell.wav" --json`. The CLI resolves and verifies the opened file before streaming it to the local service. Symbolic links, junction escapes, and files outside the permitted trees are rejected.
+
+## Optional local planning
+
+- `GET /api/local-models` reports `enabled`, `status`, and discovered `models` from the owner-configured local endpoint, if enabled.
+- `POST /api/proposals` accepts `{idea,model}` and returns `{episode}`. It requires the ordinary same-origin write protection, and saves nothing.
+- Configuration and the safe manual fallback are documented in [Optional LM Studio planning](PROVIDERS.md#optional-lm-studio-planning).

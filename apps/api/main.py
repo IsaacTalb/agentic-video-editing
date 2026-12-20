@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from apps.worker.queue import Queue
 from . import settings
 from .contract import Archive, Duplicate, Edit, Episode, JobRequest, MEDIA_EXTENSIONS, Restore
+from .local_planner import router as planner_router
 from .store import OUTPUT_TYPES, Problem, Store, content_dir, fingerprint
 
 MAX_UPLOAD = 256 * 1024 * 1024
@@ -111,6 +112,7 @@ async def lifespan(application):
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(planner_router)
 
 
 def store(request):
