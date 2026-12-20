@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "platforms": [
+    "youtube_shorts",
+    "instagram_reels",
+    "facebook_reels",
+    "tiktok"
+  ],
+  "language": "en",
+  "format": "explainer",
+  "topic": "Why two meshed gears rotate at different speeds",
+  "audience": "Curious beginners who can picture two touching wheels",
+  "promise": "Show why a 12-tooth gear makes two rotations while the 24-tooth gear makes one.",
+  "payoff": "Both markers return to their original positions; counters show two and one, with opposite arrows.",
+  "durationFrames": 336,
+  "chosenHook": "race",
+  "hookVariants": [
+    {
+      "id": "race",
+      "firstFrame": "Both gear markers start together; the small marker surges ahead.",
+      "onScreenText": "Why is this one faster?",
+      "question": "How can both gears share a mesh but spin at different speeds?",
+      "showByFrame": 6,
+      "variable": "opening_image"
+    },
+    {
+      "id": "teeth",
+      "firstFrame": "Freeze with one bright tooth on each gear at the contact point.",
+      "onScreenText": "Why is this one faster?",
+      "question": "How can both gears share a mesh but spin at different speeds?",
+      "showByFrame": 6,
+      "variable": "opening_image"
+    }
+  ],
+  "beats": [
+    {
+      "id": "opening",
+      "purpose": "hook",
+      "start": 0,
+      "end": 30,
+      "visual": "Seen from above, the two bright markers start racing.",
+      "audio": "",
+      "caption": "",
+      "assetIds": [
+        "gear"
+      ]
+    },
+    {
+      "id": "count",
+      "purpose": "progress",
+      "start": 30,
+      "end": 205,
+      "visual": "Highlight the contact point and label 12 and 24 teeth while the gears turn.",
+      "audio": "Keep a quiet mechanical tick.",
+      "caption": "12 teeth versus 24",
+      "assetIds": [
+        "gear"
+      ]
+    },
+    {
+      "id": "result",
+      "purpose": "payoff",
+      "start": 205,
+      "end": 336,
+      "visual": "Show two completed turns on the small gear and one on the large gear. Stop on both bright markers.",
+      "audio": "Tap on each full turn.",
+      "caption": "Two turns. One turn.\nOpposite directions.",
+      "assetIds": [
+        "gear"
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "statement": "An ideal meshed 12-tooth/24-tooth pair turns in opposite directions at a 2:1 speed ratio.",
+      "status": "reviewed",
+      "evidence": "Local verified demo in docs/RENDER.md; two-to-one opposite rotations measured across frames 1–49 in the Blender example."
+    }
+  ],
+  "assets": [
+    {
+      "id": "gear",
+      "label": "Original stock 12-tooth and 24-tooth gear illustration",
+      "path": "stock",
+      "ready": true,
+      "rights": "owned",
+      "evidence": "Bundled original gear fixture and rendering recipe; see docs/RENDER.md."
+    }
+  ],
+  "engagementPrompt": "Which gear should I make the driver next?",
+  "review": {}
+}

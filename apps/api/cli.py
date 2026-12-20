@@ -132,6 +132,7 @@ def parser():
     cli = ArgumentParser(description="Talk only to this install's loopback video studio. Add --json anywhere for machine-readable output.")
     commands = cli.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor")
+    commands.add_parser("editorial", help="Validate a short-form production brief without the server.")
     commands.add_parser("capabilities")
     projects = commands.add_parser("projects").add_subparsers(dest="action", required=True)
     projects.add_parser("list")
@@ -231,6 +232,11 @@ def run(args):
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
+    # This read-only subcommand works without a running Studio or local API token.
+    editorial_args = [argument for argument in args if argument != "--json"]
+    if editorial_args and editorial_args[0] == "editorial":
+        from integrations.editorial.preflight import main as editorial_main
+        return editorial_main([*editorial_args[1:], *(["--json"] if "--json" in args else [])])
     formatted = "--json" not in args
     args = [arg for arg in args if arg != "--json"]
     try:

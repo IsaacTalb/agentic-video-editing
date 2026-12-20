@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "platforms": [
+    "youtube_shorts",
+    "instagram_reels",
+    "facebook_reels",
+    "tiktok"
+  ],
+  "language": "en",
+  "format": "story",
+  "topic": "A robot misunderstands a request for space",
+  "audience": "Viewers who like quick, dry character comedy",
+  "promise": "A tiny gift turned into a big problem because one robot took a phrase literally.",
+  "payoff": "The star expands and Rue asks whether the receipt was kept.",
+  "durationFrames": 190,
+  "chosenHook": "drop",
+  "hookVariants": [
+    {
+      "id": "drop",
+      "firstFrame": "A star drops past the camera toward two startled robots.",
+      "onScreenText": "He took it literally.",
+      "question": "Why is a star falling on this roof?",
+      "showByFrame": 4,
+      "variable": "opening_image"
+    },
+    {
+      "id": "receipt",
+      "firstFrame": "A robot holds a singed receipt while a glowing shape looms behind it.",
+      "onScreenText": "He took it literally.",
+      "question": "Why is a star falling on this roof?",
+      "showByFrame": 4,
+      "variable": "opening_image"
+    }
+  ],
+  "beats": [
+    {
+      "id": "opening",
+      "purpose": "hook",
+      "start": 0,
+      "end": 28,
+      "visual": "Open on the falling star with a visible trail.",
+      "audio": "Quiet passing whirr.",
+      "caption": "",
+      "assetIds": [
+        "rooftop"
+      ]
+    },
+    {
+      "id": "line",
+      "purpose": "setup",
+      "start": 28,
+      "end": 80,
+      "visual": "Cut to Rue looking across the rooftop.",
+      "audio": "Rue speaks.",
+      "caption": "I needed a little space.",
+      "assetIds": [
+        "rooftop"
+      ],
+      "spoken": true
+    },
+    {
+      "id": "spark",
+      "purpose": "progress",
+      "start": 80,
+      "end": 144,
+      "visual": "The star lands and the robots step backwards as light spreads.",
+      "audio": "A bell and electrical shimmer.",
+      "caption": "",
+      "assetIds": [
+        "rooftop"
+      ]
+    },
+    {
+      "id": "end",
+      "purpose": "payoff",
+      "start": 144,
+      "end": 190,
+      "visual": "The star gets huge. Hold Rue looking down at a receipt.",
+      "audio": "Rue speaks.",
+      "caption": "You kept the receipt?",
+      "assetIds": [
+        "rooftop"
+      ],
+      "spoken": true
+    }
+  ],
+  "claims": [],
+  "assets": [
+    {
+      "id": "rooftop",
+      "label": "Stock characters, rooftop and star; planned recut",
+      "path": "native_editor",
+      "ready": false,
+      "rights": "owned",
+      "evidence": "Stock visuals are original. The planned cold-open recut hasn't been edited yet."
+    }
+  ],
+  "engagementPrompt": "What should Pip take literally next?",
+  "review": {}
+}

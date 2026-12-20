@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "platforms": [
+    "youtube_shorts",
+    "instagram_reels",
+    "facebook_reels",
+    "tiktok"
+  ],
+  "language": "en",
+  "format": "clip",
+  "topic": "A panicked final jump that looks like a normal miss until the reveal",
+  "audience": "Players who recognize last-second platformer saves",
+  "promise": "Reveal how the player survived a jump that appeared to fall short.",
+  "payoff": "Freeze on the second landing and point to the tiny ledge.",
+  "durationFrames": 288,
+  "chosenHook": "ledge",
+  "hookVariants": [
+    {
+      "id": "ledge",
+      "firstFrame": "Start one frame before the character falls below the platform.",
+      "onScreenText": "Wait for the landing.",
+      "question": "Where does the player land after the jump?",
+      "showByFrame": 0,
+      "variable": "opening_image"
+    },
+    {
+      "id": "side",
+      "firstFrame": "Crop the side view so the empty space below the jump is obvious.",
+      "onScreenText": "Wait for the landing.",
+      "question": "Where does the player land after the jump?",
+      "showByFrame": 0,
+      "variable": "opening_image"
+    }
+  ],
+  "beats": [
+    {
+      "id": "nearfall",
+      "purpose": "hook",
+      "start": 0,
+      "end": 42,
+      "visual": "Show the almost-fall before any introduction.",
+      "audio": "Game audio, if cleared.",
+      "caption": "",
+      "assetIds": [
+        "gameplay"
+      ]
+    },
+    {
+      "id": "follow",
+      "purpose": "progress",
+      "start": 42,
+      "end": 185,
+      "visual": "Follow the character until the ledge enters frame.",
+      "audio": "Keep only context that explains the trajectory.",
+      "caption": "",
+      "assetIds": [
+        "gameplay"
+      ]
+    },
+    {
+      "id": "reveal",
+      "purpose": "payoff",
+      "start": 185,
+      "end": 288,
+      "visual": "Freeze on the tiny ledge, then show the final landing at full speed.",
+      "audio": "Optional landing cue.",
+      "caption": "There was a second ledge.",
+      "assetIds": [
+        "gameplay"
+      ]
+    }
+  ],
+  "claims": [],
+  "assets": [
+    {
+      "id": "gameplay",
+      "label": "Creator's recording, not collected in this example",
+      "path": "imported",
+      "ready": false,
+      "rights": "unknown",
+      "evidence": ""
+    }
+  ],
+  "engagementPrompt": "Would you have spotted that ledge?",
+  "review": {}
+}

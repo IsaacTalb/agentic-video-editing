@@ -38,3 +38,32 @@ restart Studio. The Projects tab can discover and select a model, then show an
 editable JSON proposal. Review it before creating a project. This is not
 connected to OpenClaw's existing gateway, has no access to your files, and does
 not submit render jobs or save changes automatically.
+
+## Use the Shorts Producer skill for future topics
+
+Updating the Studio Git repository does not automatically load a new skill
+into an existing OpenClaw agent. Copy the **shorts-producer** directory from
+`skills/` in this checkout into the **specific agent's** workspace
+`skills/` directory. Confirm that you're using the actual configured
+workspace, not the OpenClaw gateway directory. See the official
+[OpenClaw workspace skill lookup](https://docs.openclaw.ai/tools/skills).
+Open a fresh session if the active session does not see the new skill.
+
+From the Studio checkout, run the offline editorial validator even if Studio
+is stopped:
+
+```powershell
+.\studio.cmd editorial check --file examples\editorial\explainer.json --json
+```
+
+Ask OpenClaw:
+
+> Use the shorts-producer skill in my Agentic Video Editing checkout. For this
+> topic, choose the audience and format, propose two opening variants, and
+> save a checked brief and timed shot list. Tell me what you can make with the
+> media I have, what is missing, and what needs manual review. Render a draft
+> only if the selected path is supported and I asked for one. Do not post it.
+
+The skill cannot guarantee engagement or make new footage out of arbitrary
+prompts. Log the results of posted variants locally so your next request can
+give OpenClaw actual watch/hold, share and comment evidence rather than guesses.

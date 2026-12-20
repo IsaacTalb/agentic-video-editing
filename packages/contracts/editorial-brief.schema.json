@@ -1,0 +1,400 @@
+{
+  "$defs": {
+    "Asset": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 120,
+          "minLength": 3,
+          "title": "Label",
+          "type": "string"
+        },
+        "path": {
+          "enum": [
+            "stock",
+            "imported",
+            "native_editor",
+            "external_render"
+          ],
+          "title": "Path",
+          "type": "string"
+        },
+        "ready": {
+          "title": "Ready",
+          "type": "boolean"
+        },
+        "rights": {
+          "enum": [
+            "owned",
+            "licensed",
+            "public_domain",
+            "unknown",
+            "restricted"
+          ],
+          "title": "Rights",
+          "type": "string"
+        },
+        "evidence": {
+          "default": "",
+          "maxLength": 600,
+          "title": "Evidence",
+          "type": "string"
+        },
+        "attributionRequired": {
+          "default": false,
+          "title": "Attributionrequired",
+          "type": "boolean"
+        },
+        "credit": {
+          "default": "",
+          "maxLength": 400,
+          "title": "Credit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "path",
+        "ready",
+        "rights"
+      ],
+      "title": "Asset",
+      "type": "object"
+    },
+    "Beat": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "purpose": {
+          "enum": [
+            "hook",
+            "setup",
+            "progress",
+            "payoff",
+            "loop"
+          ],
+          "title": "Purpose",
+          "type": "string"
+        },
+        "start": {
+          "maximum": 4320,
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "maximum": 4320,
+          "title": "End",
+          "type": "integer"
+        },
+        "visual": {
+          "maxLength": 500,
+          "minLength": 4,
+          "title": "Visual",
+          "type": "string"
+        },
+        "audio": {
+          "default": "",
+          "maxLength": 350,
+          "title": "Audio",
+          "type": "string"
+        },
+        "spoken": {
+          "default": false,
+          "title": "Spoken",
+          "type": "boolean"
+        },
+        "caption": {
+          "default": "",
+          "maxLength": 150,
+          "title": "Caption",
+          "type": "string"
+        },
+        "assetIds": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Assetids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "purpose",
+        "start",
+        "end",
+        "visual"
+      ],
+      "title": "Beat",
+      "type": "object"
+    },
+    "Claim": {
+      "additionalProperties": false,
+      "properties": {
+        "statement": {
+          "maxLength": 450,
+          "minLength": 4,
+          "title": "Statement",
+          "type": "string"
+        },
+        "evidence": {
+          "default": "",
+          "maxLength": 600,
+          "title": "Evidence",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "unverified",
+            "reviewed"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "statement",
+        "status"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "Hook": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "firstFrame": {
+          "maxLength": 300,
+          "minLength": 8,
+          "title": "Firstframe",
+          "type": "string"
+        },
+        "onScreenText": {
+          "default": "",
+          "maxLength": 90,
+          "title": "Onscreentext",
+          "type": "string"
+        },
+        "firstLine": {
+          "default": "",
+          "maxLength": 160,
+          "title": "Firstline",
+          "type": "string"
+        },
+        "question": {
+          "maxLength": 200,
+          "minLength": 5,
+          "title": "Question",
+          "type": "string"
+        },
+        "showByFrame": {
+          "maximum": 1440,
+          "minimum": 0,
+          "title": "Showbyframe",
+          "type": "integer"
+        },
+        "variable": {
+          "enum": [
+            "opening_image",
+            "first_line",
+            "opening_text"
+          ],
+          "title": "Variable",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "firstFrame",
+        "question",
+        "showByFrame",
+        "variable"
+      ],
+      "title": "Hook",
+      "type": "object"
+    },
+    "Review": {
+      "additionalProperties": false,
+      "properties": {
+        "firstFrameWorksMuted": {
+          "default": false,
+          "title": "Firstframeworksmuted",
+          "type": "boolean"
+        },
+        "payoffMatchesPromise": {
+          "default": false,
+          "title": "Payoffmatchespromise",
+          "type": "boolean"
+        },
+        "captionsAndSafeAreaReviewed": {
+          "default": false,
+          "title": "Captionsandsafeareareviewed",
+          "type": "boolean"
+        },
+        "audioAndCutsReviewed": {
+          "default": false,
+          "title": "Audioandcutsreviewed",
+          "type": "boolean"
+        },
+        "sourceAndRightsReviewed": {
+          "default": false,
+          "title": "Sourceandrightsreviewed",
+          "type": "boolean"
+        }
+      },
+      "title": "Review",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "default": 1,
+      "title": "Schemaversion",
+      "type": "integer"
+    },
+    "topic": {
+      "maxLength": 240,
+      "minLength": 4,
+      "title": "Topic",
+      "type": "string"
+    },
+    "audience": {
+      "maxLength": 240,
+      "minLength": 4,
+      "title": "Audience",
+      "type": "string"
+    },
+    "promise": {
+      "maxLength": 300,
+      "minLength": 8,
+      "title": "Promise",
+      "type": "string"
+    },
+    "payoff": {
+      "maxLength": 300,
+      "minLength": 8,
+      "title": "Payoff",
+      "type": "string"
+    },
+    "format": {
+      "enum": [
+        "explainer",
+        "story",
+        "tutorial",
+        "clip"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "platforms": {
+      "items": {
+        "enum": [
+          "youtube_shorts",
+          "instagram_reels",
+          "facebook_reels",
+          "tiktok"
+        ],
+        "type": "string"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "title": "Platforms",
+      "type": "array"
+    },
+    "language": {
+      "maxLength": 32,
+      "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$",
+      "title": "Language",
+      "type": "string"
+    },
+    "durationFrames": {
+      "maximum": 4320,
+      "minimum": 24,
+      "title": "Durationframes",
+      "type": "integer"
+    },
+    "hookVariants": {
+      "items": {
+        "$ref": "#/$defs/Hook"
+      },
+      "maxItems": 3,
+      "minItems": 2,
+      "title": "Hookvariants",
+      "type": "array"
+    },
+    "chosenHook": {
+      "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+      "title": "Chosenhook",
+      "type": "string"
+    },
+    "beats": {
+      "items": {
+        "$ref": "#/$defs/Beat"
+      },
+      "maxItems": 36,
+      "minItems": 2,
+      "title": "Beats",
+      "type": "array"
+    },
+    "claims": {
+      "items": {
+        "$ref": "#/$defs/Claim"
+      },
+      "maxItems": 25,
+      "title": "Claims",
+      "type": "array"
+    },
+    "assets": {
+      "items": {
+        "$ref": "#/$defs/Asset"
+      },
+      "maxItems": 40,
+      "minItems": 1,
+      "title": "Assets",
+      "type": "array"
+    },
+    "engagementPrompt": {
+      "default": "",
+      "maxLength": 170,
+      "title": "Engagementprompt",
+      "type": "string"
+    },
+    "review": {
+      "$ref": "#/$defs/Review"
+    }
+  },
+  "required": [
+    "topic",
+    "audience",
+    "promise",
+    "payoff",
+    "format",
+    "platforms",
+    "language",
+    "durationFrames",
+    "hookVariants",
+    "chosenHook",
+    "beats",
+    "assets"
+  ],
+  "title": "EditorialBrief",
+  "type": "object"
+}

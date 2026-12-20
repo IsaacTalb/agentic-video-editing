@@ -41,3 +41,7 @@ Run the offline demo before enabling an adapter. Next: finish the pinned editor 
 An early CI run revealed two portability issues: legitimate Windows short-name paths were rejected by CLI import, and an FFmpeg version used a different container time base. The correction preserves reparse-point rejection and asserts exact frames plus a small duration tolerance. See the latest workflow for OS-specific results.
 
 The improved A Little Space example is available from Projects as an editable copy. Its illustrated story uses distinct camera framing, a rotating faceted star, action-specific effects and four bundled synthetic speech takes. Native OpenReel and on-device GPU verification are still separate.
+
+### Editorial planning layer
+
+The repository includes a workspace-scoped OpenClaw skill, independent social-video briefs, examples and a no-server CLI preflight. It checks hook variants, frame timing, a planned payoff, missing media, claim/source evidence and rights/attribution declarations. The checker does not validate the truth or license of a declaration, analyze a finished video, or predict engagement. Actual OpenClaw skill loading on the laptop, native OpenReel export and new subject generation remain separate.

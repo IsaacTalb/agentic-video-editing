@@ -17,6 +17,7 @@ Open the printed URL. In **Projects**, choose **Open editable example** to load 
 
 - [Windows, updates and backups](docs/WINDOWS.md)
 - [OpenClaw instructions](docs/OPENCLAW.md)
+- [Shorts producer skill](skills/shorts-producer/SKILL.md) and [social-video playbook](docs/SHORTS_PLAYBOOK.md)
 - [OpenReel build and editing](docs/OPENREEL.md)
 - [Build status and actual verification](docs/BUILD_STATUS.md)
 - [Product contract and remaining acceptance checks](docs/PRODUCT_SPEC.md)
