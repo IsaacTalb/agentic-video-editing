@@ -1,0 +1,409 @@
+"""Bounded offline renderer for the supported stock illustration recipes.
+
+A native editor revision must not be passed here. Episode input is creative intent,
+not an OpenReel document; this module cannot render native effects.
+"""
+from __future__ import annotations
+
+from array import array
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+import wave
+
+from .illustrate import draw_frame
+
+MASTER = 24
+RATE = 48_000
+SAMPLES_PER_FRAME = RATE // MASTER
+RENDERER_VERSION = 1
+QUALITIES = {"draft": (360, 640, 12), "standard": (720, 1280, 24), "final": (1080, 1920, 24)}
+ARTIFACTS = ("final.mp4", "captions.srt", "captions.vtt", "mix.wav", "dialogue.wav", "sfx.wav", "poster.jpg", "credits.txt", "qa.json")
+MAX_MASTER_FRAMES = 24 * 60 * 5
+
+
+class RenderError(RuntimeError):
+    """The offline renderer cannot safely produce the requested export."""
+
+
+class RenderCancelled(RenderError):
+    """The job was canceled; validated finished shot clips remain reusable."""
+
+
+def _hash(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def _file_hash(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def _check(cancelled):
+    if cancelled and cancelled():
+        raise RenderCancelled("Render stopped. Valid completed shots can be reused.")
+
+
+def _stop(process):
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=3)
+
+
+def _run(args, *, cwd, cancelled, label, timeout=600):
+    _check(cancelled)
+    with tempfile.TemporaryFile() as result, tempfile.TemporaryFile() as err:
+        process = subprocess.Popen(args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=result, stderr=err)
+        deadline = time.monotonic() + timeout
+        try:
+            while process.poll() is None:
+                _check(cancelled)
+                if time.monotonic() >= deadline:
+                    raise RenderError(f"{label} timed out.")
+                time.sleep(.08)
+        finally:
+            _stop(process)
+        if process.returncode != 0:
+            err.seek(0, os.SEEK_END)
+            err.seek(max(0, err.tell() - 480))
+            raise RenderError(f"{label} failed: {err.read(480).decode('utf-8', 'replace').strip()}")
+        result.seek(0)
+        return result.read(1_000_000)
+
+
+def _dimensions(aspect, quality):
+    if quality not in QUALITIES:
+        raise RenderError("Choose draft, standard, or final quality.")
+    w, h, fps = QUALITIES[quality]
+    if aspect == "9:16":
+        return w, h, fps
+    if aspect == "16:9":
+        return h, w, fps
+    if aspect == "1:1":
+        return w, w, fps
+    raise RenderError("Unsupported aspect ratio.")
+
+
+def build_plan(episode):
+    """Convert approved stock recipes to frame-based, non-overlapping intervals."""
+    if episode.get("editorRevision") or episode.get("nativeTimeline") or episode.get("openreel"):
+        raise RenderError("The offline renderer cannot export a native editor revision.")
+    if episode.get("fps") != MASTER or episode.get("schemaVersion") != 1:
+        raise RenderError("The offline renderer requires episode schema 1 and 24 fps.")
+    if episode.get("environment") not in {"demo-rooftop", "demo-indoor"}:
+        raise RenderError("Only the bundled rooftop and indoor sets are available for offline rendering.")
+    cast = {}
+    for member in episode.get("cast", []):
+        if member.get("character") not in {"demo-teal", "demo-orange", "offscreen"}:
+            raise RenderError("The offline renderer does not yet render custom characters.")
+        if member.get("voiceSlot") not in (1, 2, 3):
+            raise RenderError("Voice slots are limited to 1–3.")
+        cast[member["id"]] = member
+    if sum(c.get("character") != "offscreen" for c in cast.values()) > 2:
+        raise RenderError("The offline recipe supports two visible characters; extra speakers must be off-screen.")
+    result = []
+    current = 0
+    for shot in episode.get("shots", []):
+        if (shot.get("camera") not in {"wide", "detail"}
+                or shot.get("action") not in {"idle", "drop", "grow", "wave"}
+                or shot.get("prop") not in {None, "demo-star", "demo-token", "demo-table", "demo-gears"}):
+            raise RenderError("A shot uses an unsupported camera, action, or prop.")
+        if shot.get("prop") == "demo-gears" and shot["action"] != "idle":
+            raise RenderError("The stylized gear demonstrator supports idle rotation only.")
+        if shot["action"] in {"drop", "grow"} and not shot.get("prop"):
+            raise RenderError("The drop and grow recipes require a prop.")
+        start = current
+        cue_end = 0
+        lines = []
+        cues = []
+        # Keep a little room before each scene's dialogue; pads advance in master frames.
+        t = start + 6
+        for line in shot.get("lines", []):
+            speaker = cast.get(line.get("speaker"))
+            if not speaker:
+                raise RenderError("A line references a missing cast member.")
+            txt = str(line.get("text", "")).strip()
+            if not txt:
+                continue
+            # Timing is a transparent estimate, never claimed as ASR or voice alignment.
+            duration = max(24, math.ceil(max(len(txt.split())*.29, len(txt)*.028) * MASTER))
+            lines.append({"id": line["id"], "text": txt, "start": t, "end": t+duration,
+                          "speaker": speaker["id"], "slot": speaker["voiceSlot"], "name": speaker["name"]})
+            t += duration + math.ceil(line.get("pauseAfterMs", 180)/1000*MASTER)
+        for cue in shot.get("cues", []):
+            if cue.get("event") != "impact" or shot["action"] != "drop":
+                raise RenderError("Only the stock drop impact cue is supported by the offline recipe.")
+            anchor = start + 12
+            when = anchor + cue.get("offsetFrames", 0)
+            if when < start:
+                raise RenderError("A cue would occur before the start of its shot.")
+            cues.append({"id": cue["id"], "at": when})
+            cue_end = max(cue_end, when + 13)
+        current = max(start+48, t+9, cue_end)
+        current += current % 2  # Exactly representable at both 12 and 24 fps.
+        if current > MAX_MASTER_FRAMES:
+            raise RenderError("Offline sample renders are capped at five minutes.")
+        result.append({"id": shot["id"], "start": start, "end": current, "lines": lines, "cues": cues,
+                       "impactFrame": start+12 if shot["action"] == "drop" else None})
+    if not result:
+        raise RenderError("Add a shot before rendering.")
+    return result
+
+
+def _stamp(frames, decimal):
+    ms = (frames * 1000 + MASTER//2) // MASTER
+    sec, ms = divmod(ms,1000)
+    minutes, sec = divmod(sec,60)
+    hours, minutes = divmod(minutes,60)
+    return f"{hours:02d}:{minutes:02d}:{sec:02d}{decimal}{ms:03d}"
+
+
+def _captions(work, plans):
+    vtt = ["WEBVTT", ""]
+    srt = []
+    count = 0
+    for plan in plans:
+        for line in plan["lines"]:
+            count += 1
+            # Treat subtitle text as text, not native tags or editable markup.
+            # Normalize internal whitespace so multiline source cannot inject directives.
+            text = " ".join(line["text"].split()).replace("-->", "→")
+            words = text.split()
+            chunks = [" ".join(words[i:i+5]) for i in range(0, len(words), 5)]
+            if not chunks:
+                continue
+            step = (line["end"] - line["start"]) // len(chunks)
+            if step < 8:
+                chunks = [text]
+                step = line["end"] - line["start"]
+            for i, chunk in enumerate(chunks):
+                start = line["start"] + i*step
+                end = line["end"] if i == len(chunks)-1 else start+step
+                safe = chunk.replace("<", "‹").replace(">", "›").replace("&", "&amp;")
+                vtt.extend([f"{_stamp(start,'.')} --> {_stamp(end,'.')}", safe, ""])
+                srt.extend([str((len(srt)//4)+1), f"{_stamp(start,',')} --> {_stamp(end,',')}", safe.replace("&amp;", "&"), ""])
+    (work/"captions.srt").write_text("\n".join(srt),encoding="utf-8")
+    (work/"captions.vtt").write_text("\n".join(vtt),encoding="utf-8")
+    return len(srt)//4
+
+
+def _wave(path, clip):
+    if os.sys.byteorder == "big":
+        clip.byteswap()
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(clip.tobytes())
+    if os.sys.byteorder == "big":
+        clip.byteswap()
+
+
+def _audio(work, plans, cancelled):
+    n = plans[-1]["end"] * SAMPLES_PER_FRAME
+    dialogue = array("h",[0])*n
+    sfx = array("h",[0])*n
+    for plan in plans:
+        for line in plan["lines"]:
+            _check(cancelled)
+            length = (line["end"] - line["start"]) * SAMPLES_PER_FRAME
+            start = line["start"] * SAMPLES_PER_FRAME
+            # Original pitched timing fixtures, intentionally NOT spoken words.
+            base = (234,312,392)[line["slot"]-1]
+            for j in range(length):
+                if j % (RATE//2) == 0:
+                    _check(cancelled)
+                t = j / RATE
+                beat = t % .16
+                env = min(1,beat/.015,max(0,(.125-beat)/.033), (length-j)/960)
+                dialogue[start+j] = int(env*(3800*math.sin(2*math.pi*base*t)+900*math.sin(4*math.pi*base*t)))
+        for cue in plan["cues"]:
+            _check(cancelled)
+            start = cue["at"] * SAMPLES_PER_FRAME
+            for j in range(min(RATE//2,n-start)):
+                t = j / RATE
+                value = int(8600 * min(1,t/.003) * math.exp(-t*15) * math.sin(2*math.pi*1350*t))
+                sfx[start+j] = max(-32768,min(32767,sfx[start+j]+value))
+    mix = array("h",(max(-32768,min(32767,a+b)) for a,b in zip(dialogue,sfx)))
+    for name, buffer in (("dialogue.wav",dialogue),("sfx.wav",sfx),("mix.wav",mix)):
+        _check(cancelled)
+        _wave(work/name,buffer)
+    return 20*math.log10(max(1,max(map(abs,mix),default=0))/32768)
+
+
+def _probe(ffprobe, name, path, cancelled):
+    raw = _run([ffprobe,"-v","error","-show_streams","-show_format","-of","json",name],
+               cwd=path,cancelled=cancelled,label="ffprobe",timeout=25)
+    return json.loads(raw)
+
+
+def _clip_valid(ffprobe, path, w, h, fps, samples, cancelled):
+    try:
+        p = _probe(ffprobe,path.name,path.parent,cancelled)
+        v = next(x for x in p["streams"] if x.get("codec_type")=="video")
+        return (v["width"],v["height"],v["r_frame_rate"],int(v["nb_frames"]))==(w,h,f"{fps}/1",samples)
+    except RenderCancelled:
+        raise
+    except (RenderError, OSError, ValueError, KeyError, StopIteration):
+        return False
+
+
+def _render_clip(ffmpeg, path, episode, shot, plan, w, h, fps, cancelled, report):
+    tmp = path.with_suffix(".partial.mp4")
+    args = [ffmpeg,"-nostdin","-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24",
+            "-s",f"{w}x{h}","-r",str(fps),"-i","-","-an","-pix_fmt","yuv420p","-c:v","libx264",
+            "-threads","2","-preset","veryfast","-crf","20","-movflags","+faststart",str(tmp)]
+    try:
+        with tempfile.TemporaryFile() as err:
+            with subprocess.Popen(args,stdin=subprocess.PIPE,stderr=err,stdout=subprocess.DEVNULL) as process:
+                # A blocked pipe write shouldn't prevent canceling the owned encoder.
+                stop_monitor = threading.Event()
+                failure = []
+                def monitor():
+                    deadline = time.monotonic() + 420
+                    while process.poll() is None and not stop_monitor.wait(.1):
+                        try:
+                            _check(cancelled)
+                            if time.monotonic() >= deadline:
+                                raise RenderError("Shot encoder timed out.")
+                        except Exception as e:
+                            failure.append(e)
+                            _stop(process)
+                            return
+                thread = threading.Thread(target=monitor, daemon=True)
+                thread.start()
+                try:
+                    frames = range(0, plan["end"]-plan["start"], MASTER//fps)
+                    for index, f in enumerate(frames):
+                        if failure:
+                            raise failure[0]
+                        frame = draw_frame(episode, shot, plan, f, w, h)
+                        process.stdin.write(frame.tobytes())
+                        if index%fps == 0 or index+1==len(frames):
+                            report({"stage":"shots","shot":plan["id"],"frames":index+1,"totalFrames":len(frames)})
+                    process.stdin.close()
+                    process.wait(timeout=30)
+                    if failure:
+                        raise failure[0]
+                    _check(cancelled)
+                    if process.returncode:
+                        raise BrokenPipeError
+                except subprocess.TimeoutExpired as e:
+                    raise RenderError("Shot completion timed out.") from e
+                except BrokenPipeError as e:
+                    if failure:
+                        raise failure[0] from e
+                    _check(cancelled)
+                    err.seek(0)
+                    raise RenderError("Shot encoder failed: "+err.read(480).decode("utf-8","replace")) from e
+                finally:
+                    stop_monitor.set()
+                    _stop(process)
+                    thread.join(timeout=3)
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def render_episode(episode: dict, quality: str, output: Path, *, cancelled=None, progress=None) -> dict:
+    """Render stock recipes. Keep validated checkpoint clips in the job folder."""
+    report = progress or (lambda value: None)
+    _check(cancelled)
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        raise RenderError("Install FFmpeg and ffprobe on PATH to render this project.")
+    ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    w,h,fps = _dimensions(episode.get("format"),quality)
+    plans = build_plan(episode)
+    root = Path(output).resolve()
+    root.mkdir(parents=True,exist_ok=True)
+    complete = root/"qa.json"
+    identity = _hash([RENDERER_VERSION, quality, episode])
+    if complete.exists():
+        try:
+            cached = json.loads(complete.read_text(encoding="utf-8"))
+            files = cached["hashes"]
+            if (cached["inputHash"] == identity
+                    and all((root/name).is_file() and (_file_hash(root/name)==files[name]) for name in ARTIFACTS if name!="qa.json")):
+                return cached
+        except (ValueError,KeyError,TypeError,OSError):
+            pass
+        raise RenderError("This output folder contains a different or unverified export; create a new job.")
+    checkpoints = root/"checkpoints"
+    checkpoints.mkdir(exist_ok=True)
+    names = []
+    reused = 0
+    for shot, plan in zip(episode["shots"],plans,strict=True):
+        _check(cancelled)
+        key = _hash([RENDERER_VERSION,quality,episode["format"],episode["title"],episode["environment"],episode["cast"],shot,plan])
+        clip = checkpoints/f"{key}.mp4"
+        checksum = clip.with_suffix(".sha256")
+        samples = (plan["end"]-plan["start"])*fps//MASTER
+        if (clip.is_file() and checksum.is_file()
+                and checksum.read_text(encoding="ascii").strip() == _file_hash(clip)
+                and _clip_valid(ffprobe,clip,w,h,fps,samples,cancelled)):
+            reused += 1
+            report({"stage":"shots","shot":plan["id"],"frames":samples,"totalFrames":samples,"cached":True})
+        else:
+            _render_clip(ffmpeg,clip,episode,shot,plan,w,h,fps,cancelled,report)
+            if not _clip_valid(ffprobe,clip,w,h,fps,samples,cancelled):
+                raise RenderError("The shot checkpoint did not contain the expected frames.")
+            checksum.write_text(_file_hash(clip),encoding="ascii")
+        names.append(clip.name)
+    duration = plans[-1]["end"]/MASTER
+    with tempfile.TemporaryDirectory(dir=root,prefix="assemble-") as temp:
+        work = Path(temp)
+        report({"stage":"audio"})
+        n_cues = _captions(work,plans)
+        peak = _audio(work,plans,cancelled)
+        use_clip = ["file '../checkpoints/"+key+"'" for key in names]
+        (work/"clips.txt").write_text("\n".join(use_clip)+"\n",encoding="ascii")
+        report({"stage":"encode"})
+        inputs = [ffmpeg,"-nostdin","-v","error","-f","concat","-safe","0","-i","clips.txt","-i","mix.wav"]
+        maps = ["-map","0:v:0","-map","1:a:0"]
+        if n_cues:
+            inputs += ["-i","captions.srt"]
+            maps += ["-map","2:s:0","-c:s","mov_text"]
+        _run(inputs+maps+["-c:v","copy","-c:a","aac","-ar",str(RATE),"-movflags","+faststart","final.mp4"],
+             cwd=work,cancelled=cancelled,label="MP4 encoding")
+        _run([ffmpeg,"-nostdin","-v","error","-i","final.mp4","-frames:v","1","poster.jpg"],
+             cwd=work,cancelled=cancelled,label="Poster extraction")
+        (work/"credits.txt").write_text(
+            "Original stock illustrations and synthetic timing tones by Agentic Video Editing.\n"
+            "The dialogue stem contains test tones, not speech. Caption timings are scripted estimates.\n"
+            "The gear motion is a stylized ratio demonstration, not a physics simulation.\n",
+            encoding="utf-8")
+        report({"stage":"verify"})
+        measurement = _probe(ffprobe,"final.mp4",work,cancelled)
+        video = next((s for s in measurement["streams"] if s["codec_type"]=="video"),{})
+        audio = next((s for s in measurement["streams"] if s["codec_type"]=="audio"),{})
+        measured = float(measurement["format"].get("duration",0))
+        frames = int(video.get("nb_frames",0))
+        if ((video.get("width"),video.get("height"),video.get("pix_fmt"),video.get("codec_name")) != (w,h,"yuv420p","h264")
+                or frames != plans[-1]["end"]*fps//MASTER or audio.get("sample_rate") != str(RATE)
+                or audio.get("codec_name") != "aac" or abs(measured-duration) > 1/fps):
+            raise RenderError("Final export did not match the expected streams or duration.")
+        _run([ffmpeg,"-nostdin","-v","error","-xerror","-i","final.mp4","-map","0:v:0","-map","0:a:0","-f","null","-"],
+             cwd=work,cancelled=cancelled,label="Full video/audio decode")
+        summary = {"status":"passed","inputHash":identity,"quality":quality,"width":w,"height":h,"fps":fps,
+                   "frames":frames,"durationSeconds":measured,"masterFrames":plans[-1]["end"],"audioSampleRate":RATE,
+                   "captionCues":n_cues,"audioPeakDbfs":round(peak,2),"reusedShots":reused,
+                   "syntheticDialogue":True,"checks":["ffprobe stream metadata","frame count","duration","full audio and video decode"],
+                   "manualReview":["Composition, audio placement and script pacing require human review."],
+                   "hashes":{name:_file_hash(work/name) for name in ARTIFACTS if name!="qa.json"}}
+        (work/"qa.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
+        _check(cancelled)
+        # qa.json is the commit marker; a canceled or partial job never exposes success.
+        for name in ARTIFACTS:
+            (work/name).replace(root/name)
+        return summary

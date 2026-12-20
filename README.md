@@ -1,1 +1,24 @@
-# agentic-video-editing
+# Agentic Video Editing
+
+A local, Windows-first workspace for turning a script into an offline draft, reviewing it and continuing production with OpenClaw. It runs on **127.0.0.1:18790** by default and leaves OpenClaw's port **18789** unchanged. No account, API key, hosting or GPU is needed for the offline sample.
+
+## Get started
+
+Install Python 3.11, Node 24, Git, and FFmpeg/ffprobe on PATH. Clone the repo, then in PowerShell:
+
+```powershell
+.\setup.cmd
+.\doctor.cmd
+.\start.cmd
+.\studio.cmd demo --offline --quality draft --json
+```
+
+Open the printed URL. Watch the job in **Renders** or use `.\studio.cmd jobs show --id JOB_ID --json`. Shut it down with `.\stop.cmd`. All media and render outputs stay on your computer. The first draft uses original offline artwork and test audio, not a paid voice.
+
+- [Windows, updates and backups](docs/WINDOWS.md)
+- [OpenClaw instructions](docs/OPENCLAW.md)
+- [OpenReel build and editing](docs/OPENREEL.md)
+- [Build status and actual verification](docs/BUILD_STATUS.md)
+- [Product contract and remaining acceptance checks](docs/PRODUCT_SPEC.md)
+
+The independent studio is not affiliated with OpenClaw or OpenReel. See [third-party notices](docs/THIRD_PARTY.md).

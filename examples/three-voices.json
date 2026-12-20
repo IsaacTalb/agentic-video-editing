@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1, "title": "Mystery on the Table", "format":"9:16", "fps":24,
+  "cast":[{"id":"a","name":"Pip","voiceSlot":1,"character":"demo-teal"},{"id":"b","name":"Rue","voiceSlot":2,"character":"demo-orange"},{"id":"c","name":"Jo","voiceSlot":3,"character":"offscreen"}],
+  "environment":"demo-indoor",
+  "shots":[{"id":"s1","camera":"wide","action":"idle","prop":"demo-token","lines":[
+    {"id":"l1","speaker":"a","text":"Who's taking the last dumpling?"},
+    {"id":"l2","speaker":"b","text":"I think it moved."},
+    {"id":"l3","speaker":"c","text":"That's a fridge magnet."}]}]
+}

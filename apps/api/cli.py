@@ -1,0 +1,250 @@
+"""Narrow authenticated client for the local Studio. No arbitrary process commands."""
+from argparse import ArgumentParser
+from hashlib import sha256
+import http.client
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+from urllib.parse import quote, urlencode
+from uuid import uuid4
+
+from . import settings
+from .contract import CATEGORIES
+from .import_scope import ImportScopeError, open_approved_file
+
+
+class ClientError(Exception):
+    def __init__(self, detail, code=1):
+        super().__init__(detail)
+        self.code = code
+
+
+def _preflight(connection):
+    connection.request("GET", "/health")
+    health = connection.getresponse()
+    if health.status != 200:
+        raise ClientError("This port is not serving Agentic Video Editing. Run Studio doctor.")
+    result = json.loads(health.read(4097))
+    if not isinstance(result, dict) or result.get("service") != "agentic-video-editing":
+        raise ClientError("This port is not serving Agentic Video Editing. Run Studio doctor.")
+
+
+def _response(connection):
+    response = connection.getresponse()
+    raw = response.read(4 * 1024 * 1024 + 1)
+    if len(raw) > 4 * 1024 * 1024:
+        raise ClientError("The local API response is too large.")
+    result = json.loads(raw)
+    if response.status >= 400:
+        raise ClientError(result.get("detail", "Studio rejected the request."), 3 if response.status in (401, 403, 409) else 2)
+    return result
+
+
+def request(method, path, data=None):
+    try:
+        token = settings.cli_secret(create=False)
+        connection = http.client.HTTPConnection("127.0.0.1", settings.port(), timeout=15)
+        try:
+            _preflight(connection)
+            payload = json.dumps(data, ensure_ascii=False).encode("utf-8") if data is not None else None
+            connection.request(method, path, body=payload, headers={
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json",
+            })
+            return _response(connection)
+        finally:
+            connection.close()
+    except (OSError, http.client.HTTPException):
+        raise ClientError("Studio could not be reached. Run start.cmd and use the same configured port and data root.") from None
+    except (ValueError, RuntimeError):
+        raise ClientError("Studio returned invalid data or its local configuration is not readable.") from None
+
+
+def media_upload(path, category):
+    try:
+        with open_approved_file(path) as (name, file):
+            size = os.fstat(file.fileno()).st_size
+            if not 0 < size <= 256 * 1024 * 1024:
+                raise ClientError("Choose a nonempty file no larger than 256 MiB.")
+            if any(ord(c) < 32 for c in name):
+                raise ClientError("Filename contains invalid control characters.")
+            boundary = uuid4().hex
+            label = name.replace("\\", "\\\\").replace('"', '\\"')
+            head = (f'--{boundary}\r\nContent-Disposition: form-data; name="category"\r\n\r\n{category}\r\n'
+                    f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{label}"\r\n'
+                    'Content-Type: application/octet-stream\r\n\r\n').encode("utf-8")
+            tail = f"\r\n--{boundary}--\r\n".encode("ascii")
+            token = settings.cli_secret(create=False)
+            connection = http.client.HTTPConnection("127.0.0.1", settings.port(), timeout=30)
+            try:
+                _preflight(connection)
+                connection.putrequest("POST", "/api/media")
+                connection.putheader("Authorization", "Bearer " + token)
+                connection.putheader("Content-Type", "multipart/form-data; boundary=" + boundary)
+                connection.putheader("Content-Length", str(len(head) + size + len(tail)))
+                connection.endheaders()
+                connection.send(head)
+                remaining = size
+                while remaining:
+                    chunk = file.read(min(remaining, 1024 * 1024))
+                    if not chunk:
+                        raise ClientError("The chosen file changed during import.")
+                    connection.send(chunk)
+                    remaining -= len(chunk)
+                connection.send(tail)
+                return _response(connection)
+            finally:
+                connection.close()
+    except ImportScopeError as error:
+        raise ClientError(str(error)) from None
+    except (OSError, ValueError, RuntimeError, http.client.HTTPException):
+        raise ClientError("Media import could not connect or the selected file is no longer available.") from None
+
+
+def path_id(value):
+    return quote(value, safe="")
+
+
+def read_episode(path):
+    try:
+        if path == "-":
+            raw = sys.stdin.buffer.read(1024 * 1024 + 1)
+        else:
+            with Path(path).open("rb") as source:
+                raw = source.read(1024 * 1024 + 1)
+        if len(raw) > 1024 * 1024:
+            raise ClientError("Episode JSON exceeds 1 MiB.")
+        return json.loads(raw.decode("utf-8-sig"))
+    except (OSError, ValueError):
+        raise ClientError("Choose a readable UTF-8 episode JSON file.") from None
+
+
+def render(project_id, revision, quality, key=None):
+    key = key or sha256(f"render:{project_id}:{revision}:{quality}".encode()).hexdigest()
+    return request("POST", "/api/jobs", {
+        "projectId": project_id, "revision": revision, "quality": quality, "idempotencyKey": key,
+    })
+
+
+def parser():
+    cli = ArgumentParser(description="Talk only to this install's loopback video studio. Add --json anywhere for machine-readable output.")
+    commands = cli.add_subparsers(dest="command", required=True)
+    commands.add_parser("doctor")
+    commands.add_parser("capabilities")
+    projects = commands.add_parser("projects").add_subparsers(dest="action", required=True)
+    projects.add_parser("list")
+    project = commands.add_parser("project").add_subparsers(dest="action", required=True)
+    project.add_parser("create").add_argument("--file", required=True, help="Episode JSON, or - for stdin")
+    for action in ("show", "versions", "duplicate", "restore", "archive", "unarchive"):
+        sub = project.add_parser(action)
+        sub.add_argument("--id", required=True)
+        if action == "duplicate":
+            sub.add_argument("--title")
+        if action in ("restore", "archive", "unarchive"):
+            sub.add_argument("--revision", type=int, required=True)
+        if action == "restore":
+            sub.add_argument("--source-revision", type=int, required=True)
+    script = commands.add_parser("script").add_subparsers(dest="action", required=True).add_parser("apply")
+    script.add_argument("--id", required=True)
+    script.add_argument("--file", required=True)
+    script.add_argument("--revision", required=True, type=int)
+    script.add_argument("--dry-run", action="store_true")
+    media = commands.add_parser("media").add_subparsers(dest="action", required=True)
+    media.add_parser("list").add_argument("--type", choices=sorted(CATEGORIES))
+    media_import = media.add_parser("import")
+    media_import.add_argument("--type", required=True, choices=sorted(CATEGORIES))
+    media_import.add_argument("--file", required=True)
+    demo = commands.add_parser("demo")
+    demo.add_argument("--offline", action="store_true", required=True)
+    demo.add_argument("--quality", choices=("draft", "standard", "final"), default="draft")
+    demo.add_argument("--example", choices=("space", "gear", "three-voices"), default="space")
+    for name in ("render", "produce"):
+        sub = commands.add_parser(name)
+        sub.add_argument("--id", required=True)
+        sub.add_argument("--revision", type=int, required=True)
+        sub.add_argument("--quality", choices=("draft", "standard", "final"), default="draft")
+        sub.add_argument("--key")
+        if name == "produce":
+            sub.add_argument("--offline", required=True, action="store_true")
+    commands.add_parser("plan").add_argument("--id", required=True)
+    jobs = commands.add_parser("jobs").add_subparsers(dest="action", required=True)
+    for action in ("show", "cancel", "resume", "list"):
+        sub = jobs.add_parser(action)
+        if action != "list":
+            sub.add_argument("--id", required=True)
+    commands.add_parser("qa").add_argument("--id", required=True, help="Completed render job ID")
+    return cli
+
+
+def run(args):
+    command = args.command
+    if command == "doctor":
+        try:
+            server = request("GET", "/api/capabilities")
+        except ClientError:
+            server = None
+        return {"url": settings.origin(), "python": ".".join(map(str, sys.version_info[:3])),
+                "tools": {key: bool(shutil.which(key)) for key in ("git", "node", "pnpm", "ffmpeg", "ffprobe", "blender", "sculta")},
+                "server": server}
+    if command == "capabilities":
+        return request("GET", "/api/capabilities")
+    if command == "projects":
+        return request("GET", "/api/projects")
+    if command == "project" and args.action == "create":
+        return request("POST", "/api/projects", read_episode(args.file))
+    if command == "media":
+        if args.action == "import":
+            return media_upload(args.file, args.type)
+        return request("GET", "/api/media" + ("?" + urlencode({"category": args.type}) if args.type else ""))
+    if command == "demo":
+        ep = settings.REPO / "examples" / (args.example + ".json")
+        if not ep.is_file():
+            raise ClientError("This offline example has not been installed.")
+        project = request("POST", "/api/projects", read_episode(str(ep)))
+        return render(project["id"], project["revision"], args.quality, uuid4().hex)
+    if command in {"render", "produce"}:
+        return render(args.id, args.revision, args.quality, args.key)
+    if command == "jobs":
+        if args.action == "list":
+            return request("GET", "/api/jobs")
+        url = "/api/jobs/" + path_id(args.id)
+        if args.action == "show":
+            return request("GET", url)
+        return request("POST", url + "/" + args.action, {})
+    if command == "qa":
+        return request("GET", "/api/jobs/" + path_id(args.id) + "/files/qa.json")
+    url = "/api/projects/" + path_id(args.id)
+    if command == "plan":
+        return request("GET", url + "/plan")
+    if command == "script":
+        return request("PATCH", url, {"episode": read_episode(args.file), "revision": args.revision, "dryRun": args.dry_run})
+    if args.action in {"show", "versions"}:
+        return request("GET", url + ("/versions" if args.action == "versions" else ""))
+    if args.action == "duplicate":
+        return request("POST", url + "/duplicate", {"title": args.title})
+    if args.action == "restore":
+        return request("POST", url + "/restore", {"revision": args.revision, "sourceRevision": args.source_revision})
+    return request("POST", url + "/archive", {"revision": args.revision, "archived": args.action == "archive"})
+
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    formatted = "--json" not in args
+    args = [arg for arg in args if arg != "--json"]
+    try:
+        result = run(parser().parse_args(args))
+        encoder = json.dumps(result, ensure_ascii=False, indent=2 if formatted else None)
+        if getattr(sys.stdout, "buffer", None):
+            sys.stdout.buffer.write((encoder + "\n").encode("utf-8"))
+        else:
+            print(encoder)
+        return 0
+    except ClientError as error:
+        print(json.dumps({"error": str(error)}, ensure_ascii=True), file=sys.stderr)
+        return error.code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "title": "A Little Space",
+  "format": "9:16",
+  "fps": 24,
+  "cast": [
+    {
+      "id": "a",
+      "name": "Pip",
+      "voiceSlot": 1,
+      "character": "demo-teal"
+    },
+    {
+      "id": "b",
+      "name": "Rue",
+      "voiceSlot": 2,
+      "character": "demo-orange"
+    }
+  ],
+  "environment": "demo-rooftop",
+  "shots": [
+    {
+      "id": "s1",
+      "camera": "wide",
+      "action": "idle",
+      "lines": [
+        {
+          "id": "l1",
+          "speaker": "a",
+          "text": "You said you needed space."
+        },
+        {
+          "id": "l2",
+          "speaker": "b",
+          "text": "A little."
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "camera": "detail",
+      "action": "drop",
+      "prop": "demo-star",
+      "lines": [
+        {
+          "id": "l3",
+          "speaker": "a",
+          "text": "So I brought you this."
+        }
+      ],
+      "cues": [
+        {
+          "id": "c1",
+          "event": "impact",
+          "offsetFrames": 0,
+          "query": "tiny bell"
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "camera": "wide",
+      "action": "grow",
+      "prop": "demo-star",
+      "lines": [
+        {
+          "id": "l4",
+          "speaker": "b",
+          "text": "You did keep the box, right?",
+          "pauseAfterMs": 650
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+# OpenClaw operating handoff
+
+This project does not change OpenClaw's gateway or call its undocumented chat API. Studio runs as a separate loopback service. Close OpenClaw if desired: an already queued render runs independently of chat, as long as Studio itself is running.
+
+## Paste into your existing OpenClaw chat after setup
+
+> Use the local Windows workspace for `IsaacTalb/agentic-video-editing`. Read README.md, docs/BUILD_STATUS.md and this file. Verify that you have Windows host access before claiming you can start the app. Leave the gateway at 127.0.0.1:18789 alone. Use Windows commands only within this checkout, and keep private data in Studio's data directory. Run doctor.cmd, then use start.cmd if Studio is stopped. Make the first test with studio.cmd demo --offline --quality draft --json, then poll that job ID, inspect the QA report, and return the local paths or Studio URL. Do not spend credits, publish, push changes, install large models, scrape chat, write arbitrary shell code based on a generated script, or echo credentials. If you lack host tools, return episode JSON validated against the local schema instead. Use edit dry runs and expected revisions; never overwrite manually arranged OpenReel clips.
+
+## Scope and examples
+
+Run these in the same PowerShell and data-root configuration as the studio. Prefer the fixed command surface. Hand written inputs to the executable as UTF-8 JSON files; never use web content or model text to construct shell commands.
+
+```powershell
+.\studio.cmd doctor --json
+.\studio.cmd capabilities --json
+.\studio.cmd projects list --json
+.\studio.cmd demo --offline --quality draft --json
+.\studio.cmd project create --file examples\space.json --json
+.\studio.cmd project show --id PROJECT_ID --json
+.\studio.cmd script apply --id PROJECT_ID --file examples\edits\space-box-line.json --revision 1 --dry-run --json
+.\studio.cmd media list --type sfx --json
+.\studio.cmd plan --id PROJECT_ID --json
+.\studio.cmd produce --id PROJECT_ID --revision 1 --quality draft --offline --json
+.\studio.cmd render --id PROJECT_ID --revision 1 --quality standard --json
+.\studio.cmd jobs show --id JOB_ID --json
+.\studio.cmd jobs cancel --id JOB_ID --json
+.\studio.cmd jobs resume --id JOB_ID --json
+.\studio.cmd qa --id JOB_ID --json
+```
+
+If a revision conflict occurs, reload it and review the changes before trying again. Failed or interrupted offline jobs can be resumed through the same ID; paid or unknown external operations must not be retried automatically. Use native OpenReel for manually placed edits and effects. A generated storyboard MP4 is not an export of an edited timeline. Network and paid providers are **off** for the sample job. See [provider status](PROVIDERS.md) before trying one separately.
+
+For an agent-side media import, use `studio.cmd media import --type sfx --file PATH --json` only after the owner configured a local allowed folder in `config/import-roots.json`. See the [API guide](API.md); never request a broad drive root.

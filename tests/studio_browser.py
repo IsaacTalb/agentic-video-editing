@@ -1,0 +1,129 @@
+"""Optional Playwright acceptance check against an isolated, real local studio.
+
+From the repository root after building apps/studio/dist:
+  python -m pip install playwright
+  python -m playwright install chromium
+  python tests/studio_browser.py
+
+Set AVE_TEST_CHROMIUM to use a specific local Chromium executable.
+Set AVE_SCREENSHOTS to write demo-only screenshots to a directory.
+"""
+from pathlib import Path
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.request import urlopen
+import wave
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run():
+    with tempfile.TemporaryDirectory(prefix="AVE browser smoke ") as scratch:
+        data = Path(scratch)
+        audio = data / "Test Bell.wav"
+        with wave.open(str(audio), "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(48000)
+            wav.writeframes(bytes(48000 // 4 * 2))
+        with socket.socket() as socket_test:
+            socket_test.bind(("127.0.0.1", 0))
+            port = socket_test.getsockname()[1]
+        origin = f"http://127.0.0.1:{port}"
+        env = {**os.environ, "STUDIO_DATA_ROOT": str(data / "Workspace 資料"), "STUDIO_PORT": str(port)}
+        argv = [sys.executable, "-m", "uvicorn", "apps.api.main:app", "--host", "127.0.0.1", "--port", str(port)]
+        server = subprocess.Popen(argv, env=env, cwd=ROOT, stdout=subprocess.DEVNULL)
+        try:
+            for _ in range(100):
+                if server.poll() is not None:
+                    raise RuntimeError("Studio server exited before browser test.")
+                try:
+                    with urlopen(origin + "/health", timeout=0.5) as health:
+                        assert health.status == 200
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            with sync_playwright() as playwright:
+                launch: dict = {"headless": True}
+                if executable := os.environ.get("AVE_TEST_CHROMIUM"):
+                    launch["executable_path"] = executable
+                browser = playwright.chromium.launch(**launch)
+                page = browser.new_page(viewport={"width": 1366, "height": 768})
+                expect.set_options(timeout=10000)
+                page.goto(origin)
+                expect(page.get_by_role("heading", name="Projects", exact=True)).to_be_visible()
+                page.get_by_role("button", name="New project").click()
+                page.get_by_label("Project title", exact=True).fill("Rooftop demo · စမ်းသပ်မှု")
+                page.get_by_role("button", name="Create project").click()
+                expect(page.get_by_role("heading", name="Script", exact=True)).to_be_visible()
+                page.get_by_role("button", name="Add line").click()
+                page.get_by_label("Line 1", exact=True).fill("A little space, please.")
+                page.get_by_role("button", name="Review changes").click()
+                expect(page.get_by_text("1 dialogue lines and 1 scenes changed.")).to_be_visible()
+                page.get_by_role("button", name="Save", exact=True).click()
+                expect(page.get_by_text("Project saved.", exact=True)).to_be_visible()
+                page.reload()
+                expect(page.get_by_label("Line 1", exact=True)).to_have_value("A little space, please.")
+                project_url = page.url
+                page.get_by_label("Line 1", exact=True).fill("A little more space, please.")
+                page.get_by_role("button", name="Save", exact=True).click()
+                expect(page.get_by_text("Project saved.", exact=True)).to_be_visible()
+                page.get_by_role("button", name="Version history").click()
+                page.once("dialog", lambda dialog: dialog.accept())
+                page.get_by_role("button", name="Restore", exact=True).first.click()
+                expect(page.get_by_label("Line 1", exact=True)).to_have_value("A little space, please.")
+
+                page.get_by_role("button", name="Sound", exact=True).click()
+                page.locator("input[type=file]").set_input_files(audio)
+                expect(page.get_by_role("button", name="Test Bell.wav", exact=False)).to_be_visible()
+                page.get_by_role("button", name="Test Bell.wav", exact=False).click()
+                expect(page.locator("audio")).to_be_visible()
+
+                screenshots = os.environ.get("AVE_SCREENSHOTS")
+                if screenshots:
+                    Path(screenshots).mkdir(parents=True, exist_ok=True)
+                    page.screenshot(path=str(Path(screenshots)/"studio-sound-1366.png"))
+                page.goto(project_url)
+                for width, height in [(1366, 768), (1920, 1080), (390, 844)]:
+                    page.set_viewport_size({"width": width,"height": height})
+                    expect(page.get_by_label("Line 1", exact=True)).to_have_value("A little space, please.")
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"horizontal overflow at {width}"
+                    if screenshots:
+                        page.screenshot(path=str(Path(screenshots)/f"studio-script-{width}.png"))
+                page.get_by_role("button", name="Menu", exact=True).click()
+                page.get_by_role("button", name="Projects", exact=True).click()
+                expect(page.get_by_role("heading", name="Projects", exact=True)).to_be_visible()
+
+                page.set_viewport_size({"width":1366,"height":768})
+                page.goto(project_url)
+                render = page.get_by_role("button", name="Render draft", exact=True)
+                expect(page.get_by_label("Line 1", exact=True)).to_be_visible()
+                render_checked = render.is_enabled()
+                if render_checked:
+                    render.click()
+                    expect(page.get_by_text("Render added to the local queue.", exact=True)).to_be_visible(timeout=10000)
+                    expect(page.get_by_role("link", name="Review MP4")).to_be_visible(timeout=120000)
+                    expect(page.locator("video")).to_be_visible()
+                else:
+                    print("Browser render check skipped: FFmpeg renderer not enabled by this workspace.")
+                print("Studio browser acceptance passed: create, script diff, save, reload, version restore, WAV import, audition, responsive."
+                      + (" Draft queue and playback controls also passed." if render_checked else ""))
+                browser.close()
+        finally:
+            if server.poll() is None:
+                server.terminate()
+                try:
+                    server.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait(timeout=5)
+
+
+if __name__ == "__main__":
+    run()

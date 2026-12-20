@@ -1,0 +1,9 @@
+{
+  "schemaVersion":1,"title":"A Tale of Two Gears","format":"9:16","fps":24,
+  "cast":[{"id":"a","name":"Pip","voiceSlot":1,"character":"demo-teal"}],
+  "environment":"demo-indoor",
+  "shots":[
+    {"id":"s1","camera":"wide","action":"idle","prop":"demo-gears","lines":[{"id":"l1","speaker":"a","text":"These gears turn in opposite directions."}]},
+    {"id":"s2","camera":"detail","action":"idle","prop":"demo-gears","lines":[{"id":"l2","speaker":"a","text":"The small gear turns twice for every large gear turn."}]}
+  ]
+}

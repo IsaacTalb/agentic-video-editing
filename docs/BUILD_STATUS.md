@@ -1,0 +1,39 @@
+# Build status
+
+This is the first offline milestone, not all of v1. The production brief and every acceptance target are in [PRODUCT_SPEC.md](PRODUCT_SPEC.md). No app has been hosted and no changes were made to OpenClaw.
+
+| Phase | Delivered in this milestone | What remains |
+| --- | --- | --- |
+| 00 | Pinned real OpenReel source and local build/bridge | See OpenReel evidence below; Windows and codec coverage are separate |
+| 01 | Loopback launcher, Windows entry points, dependency pins, read-only doctor, safe update | Physical Windows laptop and GPU acceptance |
+| 02 | SQLite projects, immutable revisions, optimistic edits, archive/duplicate/restore, persistent jobs | Portable project packaging and full managed data migration |
+| 03 | Studio workspace with project/task state, script, storyboard, cast, Media/Sound, editor entry, caption and render review | See browser evidence below |
+| 04 | Local file picker/import, protected streaming, SHA-256 deduplication, audition, GLB preview | Full collection versioning, relinking, waveforms and transcoded proxies |
+| 05 | Editable script and shots with change review, slot mapping, lock conflicts, standalone local-model planner | Live model, take-cache/retime integration, richer split/merge and timeline locks |
+| 06 | Optional standalone Gemini speech adapter with mocked budget, cache and voice tests | UI/worker opt-in integration and owner-authorized call |
+| 07 | Original offline illustration assets, reusable Sculta mesh experiment and trusted Blender gear template | Full character rigs, rigged animation/export of complete episodes |
+| 08 | Provider-free draft/standard/full-HD profiles, per-shot checkpoints and cancellation | Blender render queue, per-frame recovery, device benchmarks |
+| 09 | Local WAV audition and deterministic offline mix/stems; synthetic demo cues clearly marked | Openverse, Earshot production integration and editorial controls |
+| 10 | SRT/VTT/soft captions and approximate offline timing, optional local Whisper adapter | Real local model run and interactive caption timing/text edits |
+| 11 | Native package persistence, optimistic revision guard and real editor build bridge | Full project-to-editor relinking, native effect/export parity, agent cut automation |
+| 12 | Render queue, review/download, QA metadata, FFmpeg probe and full decode | Master/captioned variants, rights checks, portable export and final visual QA |
+| 13 | Narrow CLI, episode schema, offline handoff and revision-aware writes | Remaining voice/caption/native-timeline CLI commands |
+| 14 | Three original sample episodes, dependency locks and test harness | Full release acceptance on Isaac's laptop |
+| 15 | Intentionally deferred | No ComfyUI/Wan/LTX install or testing |
+
+## Evidence and next steps
+
+See [Render checks](RENDER.md), [API](API.md), [OpenReel](OPENREEL.md), [Windows](WINDOWS.md), and [OpenClaw operation](OPENCLAW.md).
+
+The draft uses original procedural art and synthetic timing audio, not a speech provider or a full rigged 3D performance. The FFmpeg draft renderer does not silently reproduce native timeline effects. If the requested output depends on native edits, use the native editor export and verify it independently.
+
+Run the offline demo before enabling an adapter. Next: complete and verify the native round trip; then bring up the pinned checkout on Windows and run the same independent smoke tests. Do not enter any live API key into chat.
+
+### Offline milestone checks
+
+- Isolated Python environment with exact dependency pins and `pip check`; headless Chromium with the real FastAPI service demonstrated creation, revision conflict checks, save/reload, restore, WAV import and a playable draft. Layouts checked at 1366×768, 1920×1080 and 390×844.
+- `python -m scripts.smoke`: occupied-port refusal, stale owner marker refusal, double start, CLI draft and QA, shutdown, restart, and preserved project/job state in a directory containing spaces and Unicode.
+- `python -m unittest discover -s tests`: unit/integration suite passes, optional Sculta test skipped by default; separate Sculta opt-in check passed on the same host.
+- Playable fixture checks: short rooftop draft 360×640 at 12 fps; standards gear 720×1280 at 24 fps (6.333 s); full-HD drop 1080×1920 at 24 fps (2.333 s); 48 kHz AAC and full decode. Attached early rooftop studio preview: 7.917 s, 95 frames. These are demo renders with test audio; not intended as final shorts.
+- Blender 4.3.2 CPU proof: editable 12/24-tooth gear file and a rendered still; verified opposite 2:1 rotations. It is a geometry/animation demo, not a full character-render pipeline.
+- No physical Windows/Edge, GPU, real Gemini, real Whisper model, or live local-model endpoint test was performed. Check CI separately from the tests listed here.

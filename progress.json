@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "lastTestedCommit": null,
+  "currentPhase": "00",
+  "windowsVerified": false,
+  "liveProvidersVerified": [],
+  "knownLimitations": [
+    "Native-editor acceptance evidence is tracked separately from the offline storyboard render.",
+    "No live voice, Whisper model or laptop GPU check.",
+    "Full v1 acceptance has not been reached."
+  ],
+  "phases": [
+    {
+      "id": "00",
+      "state": "active",
+      "evidence": [
+        "Verified exact upstream MIT pin, pnpm lock, and generated three AssemblyScript modules; native round trip pending."
+      ],
+      "pendingChecks": [
+        "Verify real native import/trim/save/reopen and playable export on the pinned editor"
+      ],
+      "nextAction": "Verify real native import/trim/save/reopen and playable export on the pinned editor"
+    },
+    {
+      "id": "01",
+      "state": "active",
+      "evidence": [
+        "Linux portable launcher smoke passed: occupation, repeat start, stop, restart and spaced Unicode root."
+      ],
+      "pendingChecks": [
+        "Run clean setup twice and start/stop on Windows 11"
+      ],
+      "nextAction": "Run clean setup twice and start/stop on Windows 11"
+    },
+    {
+      "id": "02",
+      "state": "active",
+      "evidence": [
+        "SQLite revisions, queue concurrency/idempotency, recovery and safe fallback tested."
+      ],
+      "pendingChecks": [
+        "Complete portable project packaging and source provenance"
+      ],
+      "nextAction": "Complete portable project packaging and source provenance"
+    },
+    {
+      "id": "03",
+      "state": "active",
+      "evidence": [
+        "Actual FastAPI/Chromium acceptance and responsive layouts passed; Vite type-check/build passed."
+      ],
+      "pendingChecks": [
+        "Finish desktop/narrow browser verification and ability audit"
+      ],
+      "nextAction": "Finish desktop/narrow browser verification and ability audit"
+    },
+    {
+      "id": "04",
+      "state": "active",
+      "evidence": [
+        "WAV ingest, audition controls, Unicode and byte-range tests passed; no full GLB visual signoff."
+      ],
+      "pendingChecks": [
+        "Verify actual GLB inspection and implement reusable collection revisions"
+      ],
+      "nextAction": "Verify actual GLB inspection and implement reusable collection revisions"
+    },
+    {
+      "id": "05",
+      "state": "active",
+      "evidence": [
+        "Script locks and dry-run diff tested; mocked local planner validation passed."
+      ],
+      "pendingChecks": [
+        "Add take-level cache/locked timing and integrate local planner"
+      ],
+      "nextAction": "Add take-level cache/locked timing and integrate local planner"
+    },
+    {
+      "id": "06",
+      "state": "active",
+      "evidence": [
+        "Mocked no-double-billing Gemini, cache and 1–3 voice validation passed; no paid request."
+      ],
+      "pendingChecks": [
+        "Wire optional Gemini adapter into UI and do only explicitly approved provider testing"
+      ],
+      "nextAction": "Wire optional Gemini adapter into UI and do only explicitly approved provider testing"
+    },
+    {
+      "id": "07",
+      "state": "active",
+      "evidence": [
+        "Actual pinned Sculta GLB+PNG and CPU Blender gears checked; full actor rigs pending."
+      ],
+      "pendingChecks": [
+        "Add full rigged characters and environments to Blender shot rendering"
+      ],
+      "nextAction": "Add full rigged characters and environments to Blender shot rendering"
+    },
+    {
+      "id": "08",
+      "state": "active",
+      "evidence": [
+        "Cancellation, checkpoint reuse, dimensions and full decoder probes tested."
+      ],
+      "pendingChecks": [
+        "Extend resume to Blender frame sequences and verify device handling"
+      ],
+      "nextAction": "Extend resume to Blender frame sequences and verify device handling"
+    },
+    {
+      "id": "09",
+      "state": "active",
+      "evidence": [
+        "WAV media and FFmpeg demo mix/stems tested; wholesale audio editing still open."
+      ],
+      "pendingChecks": [
+        "Add licensed recorded-source search and nondestructive sound timeline"
+      ],
+      "nextAction": "Add licensed recorded-source search and nondestructive sound timeline"
+    },
+    {
+      "id": "10",
+      "state": "active",
+      "evidence": [
+        "SRT/VTT timing and UTF-8 tested; Faster-Whisper mocked only."
+      ],
+      "pendingChecks": [
+        "Verify an installed Whisper model, caption timing editor and regeneration"
+      ],
+      "nextAction": "Verify an installed Whisper model, caption timing editor and regeneration"
+    },
+    {
+      "id": "11",
+      "state": "active",
+      "evidence": [
+        "Native package conflict and persistence tested through API, independent of browser editor."
+      ],
+      "pendingChecks": [
+        "Complete revision-bound editor bridge, clip mappings and native-effects proof"
+      ],
+      "nextAction": "Complete revision-bound editor bridge, clip mappings and native-effects proof"
+    },
+    {
+      "id": "12",
+      "state": "active",
+      "evidence": [
+        "Draft, standard and 1080×1920 proof decoded; portable master packaging still open."
+      ],
+      "pendingChecks": [
+        "Package independently validated final masters and portable projects"
+      ],
+      "nextAction": "Package independently validated final masters and portable projects"
+    },
+    {
+      "id": "13",
+      "state": "active",
+      "evidence": [
+        "Real offline CLI→job→QA after restart passed; scoped media import tested."
+      ],
+      "pendingChecks": [
+        "Add missing scoped CLI operations and verify Windows hosts"
+      ],
+      "nextAction": "Add missing scoped CLI operations and verify Windows hosts"
+    },
+    {
+      "id": "14",
+      "state": "active",
+      "evidence": [
+        "Original samples, documentation, acceptance scripts and CI workflow drafted."
+      ],
+      "pendingChecks": [
+        "Run documented release workflow from a clean Windows checkout"
+      ],
+      "nextAction": "Run documented release workflow from a clean Windows checkout"
+    },
+    {
+      "id": "15",
+      "state": "pending",
+      "evidence": [],
+      "pendingChecks": [
+        "Optional ComfyUI only after core acceptance and a separate request"
+      ],
+      "nextAction": "Optional ComfyUI only after core acceptance and a separate request"
+    }
+  ]
+}

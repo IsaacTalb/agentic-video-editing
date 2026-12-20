@@ -1,0 +1,74 @@
+name: Offline studio checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  core:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: Studio clean checkout
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Find or install FFmpeg on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            "C:\ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          }
+      - name: Find or install FFmpeg on Linux
+        if: runner.os == 'Linux'
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Windows clean checkout and idempotent setup
+        if: runner.os == 'Windows'
+        working-directory: Studio clean checkout
+        shell: cmd
+        run: |
+          call setup.cmd || exit /b 1
+          call setup.cmd || exit /b 1
+          call doctor.cmd --json || exit /b 1
+      - name: Linux clean checkout
+        if: runner.os == 'Linux'
+        working-directory: Studio clean checkout
+        run: python -m scripts.studio_launcher setup
+      - name: Unit and API tests
+        working-directory: Studio clean checkout
+        run: |
+          if [ -f .venv/Scripts/python.exe ]; then source .venv/Scripts/activate; else source .venv/bin/activate; fi
+          python -m unittest discover -s tests
+      - name: Launch, render offline, verify QA, and restart
+        working-directory: Studio clean checkout
+        run: |
+          if [ -f .venv/Scripts/python.exe ]; then source .venv/Scripts/activate; else source .venv/bin/activate; fi
+          python -m scripts.smoke
+      - name: Chromium acceptance (offline fixtures)
+        working-directory: Studio clean checkout
+        run: |
+          if [ -f .venv/Scripts/python.exe ]; then source .venv/Scripts/activate; else source .venv/bin/activate; fi
+          python -m pip install playwright==1.62.0
+          if [ "${{ runner.os }}" = Linux ]; then
+            python -m playwright install --with-deps chromium
+          else
+            python -m playwright install chromium
+          fi
+          python tests/studio_browser.py
