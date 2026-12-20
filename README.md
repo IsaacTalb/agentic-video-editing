@@ -13,7 +13,7 @@ Install Python 3.11, Node 24, Git, and FFmpeg/ffprobe on PATH. Clone the repo, t
 .\studio.cmd demo --offline --quality draft --json
 ```
 
-Open the printed URL. Watch the job in **Renders** or use `.\studio.cmd jobs show --id JOB_ID --json`. Shut it down with `.\stop.cmd`. All media and render outputs stay on your computer. The first draft uses original offline artwork and test audio, not a paid voice.
+Open the printed URL. In **Projects**, choose **Open editable example** to load **A Little Space**, then **Render draft**. If you followed the CLI example above, it has already queued a render. Watch the job in **Renders** or use `.\studio.cmd jobs show --id JOB_ID --json`. Shut it down with `.\stop.cmd`. All media and render outputs stay on your computer. The first draft uses original offline artwork and four bundled synthetic speech takes, not a paid voice.
 
 - [Windows, updates and backups](docs/WINDOWS.md)
 - [OpenClaw instructions](docs/OPENCLAW.md)

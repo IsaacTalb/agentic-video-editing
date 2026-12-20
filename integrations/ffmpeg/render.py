@@ -23,7 +23,7 @@ from .illustrate import draw_frame
 MASTER = 24
 RATE = 48_000
 SAMPLES_PER_FRAME = RATE // MASTER
-RENDERER_VERSION = 1
+RENDERER_VERSION = 2
 QUALITIES = {"draft": (360, 640, 12), "standard": (720, 1280, 24), "final": (1080, 1920, 24)}
 ARTIFACTS = ("final.mp4", "captions.srt", "captions.vtt", "mix.wav", "dialogue.wav", "sfx.wav", "poster.jpg", "credits.txt", "qa.json")
 MAX_MASTER_FRAMES = 24 * 60 * 5
@@ -210,16 +210,65 @@ def _wave(path, clip):
         clip.byteswap()
 
 
-def _audio(work, plans, cancelled):
+def _audio(work, plans, cancelled, episode):
+    from .bundled_voice import bundled_line_pcm
+
     n = plans[-1]["end"] * SAMPLES_PER_FRAME
     dialogue = array("h",[0])*n
     sfx = array("h",[0])*n
-    for plan in plans:
+    voiced = 0
+
+    def add(start, seconds, waveform):
+        count = max(0,min(round(seconds*RATE),n-start))
+        for j in range(count):
+            if j%(RATE//2)==0:
+                _check(cancelled)
+            i=start+j
+            sfx[i]=max(-32768,min(32767,sfx[i]+int(waveform(j/RATE))))
+
+    for shot, plan in zip(episode["shots"],plans,strict=True):
+        action=shot["action"]
+        if episode["environment"]=="demo-rooftop":
+            # Low city-bed follows every cut with a gentle fade. The generated
+            # sound lives in SFX, not in the independent dialogue stem.
+            seconds=(plan["end"]-plan["start"])/MASTER
+            def city(t):
+                u=plan["start"]/MASTER+t
+                envelope=min(1,t*8,max(0,seconds-t)*8)
+                return envelope*(145*math.sin(2*math.pi*55*u)+87*math.sin(2*math.pi*82.41*u)
+                   +40*math.sin(2*math.pi*(192*u+math.sin(1.7*u)*.2)))
+            add(plan["start"]*SAMPLES_PER_FRAME,seconds,city)
+            if action=="drop":
+                def whirr(t):
+                    return 650*math.sin(math.pi*t/.5)**2*math.sin(2*math.pi*(640*t-270*t*t))
+                add(plan["start"]*SAMPLES_PER_FRAME,.50,whirr)
+            elif action=="grow":
+                def bloom(t):
+                    u=min(1,t/.85)
+                    return 1400*math.sin(math.pi*u)**2*(math.sin(2*math.pi*(290*t+115*t*t))+.5*math.sin(2*math.pi*(440*t+168*t*t)))
+                add(plan["start"]*SAMPLES_PER_FRAME,.85,bloom)
+                # Rustle when the tiny receipt drops into the reaction shot.
+                import random
+                noise=random.Random(267)
+                add((plan["start"]+29)*SAMPLES_PER_FRAME,.32,lambda t:740*math.sin(math.pi*t/.32)**2
+                   *noise.uniform(-1,1)*(.55+.45*abs(math.sin(t*83))))
         for line in plan["lines"]:
             _check(cancelled)
             length = (line["end"] - line["start"]) * SAMPLES_PER_FRAME
             start = line["start"] * SAMPLES_PER_FRAME
-            # Original pitched timing fixtures, intentionally NOT spoken words.
+            pcm = bundled_line_pcm(line["text"],line["slot"])
+            if pcm:
+                voice=array("h")
+                voice.frombytes(pcm)
+                if os.sys.byteorder=="big":
+                    voice.byteswap()
+                count=min(length,len(voice))
+                for j in range(count):
+                    env=min(1,j/240,(count-j)/480)
+                    dialogue[start+j]=int(voice[j]*env*.54)
+                voiced+=1
+                continue
+            # Original pitched timing fixtures for missing/changed stock lines.
             base = (234,312,392)[line["slot"]-1]
             for j in range(length):
                 if j % (RATE//2) == 0:
@@ -229,17 +278,16 @@ def _audio(work, plans, cancelled):
                 env = min(1,beat/.015,max(0,(.125-beat)/.033), (length-j)/960)
                 dialogue[start+j] = int(env*(3800*math.sin(2*math.pi*base*t)+900*math.sin(4*math.pi*base*t)))
         for cue in plan["cues"]:
-            _check(cancelled)
-            start = cue["at"] * SAMPLES_PER_FRAME
-            for j in range(min(RATE//2,n-start)):
-                t = j / RATE
-                value = int(8600 * min(1,t/.003) * math.exp(-t*15) * math.sin(2*math.pi*1350*t))
-                sfx[start+j] = max(-32768,min(32767,sfx[start+j]+value))
+            # The literal impact marker remains the only trigger for the chime.
+            def bell(t):
+                return 5100*min(1,t/.002)*math.exp(-t*12)*(math.sin(2*math.pi*1025*t)
+                   +.39*math.sin(2*math.pi*1690*t)+.24*math.sin(2*math.pi*2460*t))
+            add(cue["at"]*SAMPLES_PER_FRAME,.53,bell)
     mix = array("h",(max(-32768,min(32767,a+b)) for a,b in zip(dialogue,sfx)))
     for name, buffer in (("dialogue.wav",dialogue),("sfx.wav",sfx),("mix.wav",mix)):
         _check(cancelled)
         _wave(work/name,buffer)
-    return 20*math.log10(max(1,max(map(abs,mix),default=0))/32768)
+    return 20*math.log10(max(1,max(map(abs,mix),default=0))/32768),voiced
 
 
 def _probe(ffprobe, name, path, cancelled):
@@ -365,7 +413,7 @@ def render_episode(episode: dict, quality: str, output: Path, *, cancelled=None,
         work = Path(temp)
         report({"stage":"audio"})
         n_cues = _captions(work,plans)
-        peak = _audio(work,plans,cancelled)
+        peak, voiced = _audio(work,plans,cancelled,episode)
         use_clip = ["file '../checkpoints/"+key+"'" for key in names]
         (work/"clips.txt").write_text("\n".join(use_clip)+"\n",encoding="ascii")
         report({"stage":"encode"})
@@ -380,7 +428,7 @@ def render_episode(episode: dict, quality: str, output: Path, *, cancelled=None,
              cwd=work,cancelled=cancelled,label="Poster extraction")
         (work/"credits.txt").write_text(
             "Original stock illustrations and synthetic timing tones by Agentic Video Editing.\n"
-            "The dialogue stem contains test tones, not speech. Caption timings are scripted estimates.\n"
+            "The dialogue stem uses bundled synthesized stock takes where available; other lines use timing tones. Captions are scripted estimates.\n"
             "The gear motion is a stylized ratio demonstration, not a physics simulation.\n",
             encoding="utf-8")
         report({"stage":"verify"})
@@ -398,7 +446,7 @@ def render_episode(episode: dict, quality: str, output: Path, *, cancelled=None,
         summary = {"status":"passed","inputHash":identity,"quality":quality,"width":w,"height":h,"fps":fps,
                    "frames":frames,"durationSeconds":measured,"masterFrames":plans[-1]["end"],"audioSampleRate":RATE,
                    "captionCues":n_cues,"audioPeakDbfs":round(peak,2),"reusedShots":reused,
-                   "syntheticDialogue":True,"checks":["ffprobe stream metadata","frame count","duration","full audio and video decode"],
+                   "syntheticDialogue":True,"syntheticSpeechLines":voiced,"checks":["ffprobe stream metadata","frame count","duration","full audio and video decode"],
                    "manualReview":["Composition, audio placement and script pacing require human review."],
                    "hashes":{name:_file_hash(work/name) for name in ARTIFACTS if name!="qa.json"}}
         (work/"qa.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")

@@ -92,6 +92,15 @@ def run():
                     return
                 page.goto(origin)
                 expect(page.get_by_role("heading", name="Projects", exact=True)).to_be_visible()
+                expect(page.get_by_role("heading", name="A Little Space")).to_be_visible()
+                page.get_by_role("button", name="Open editable example").click()
+                expect(page.get_by_label("Line 1", exact=True)).to_have_value("You said you needed space.")
+                expect(page.get_by_role("heading", name="Script", exact=True)).to_be_visible()
+                if os.environ.get("AVE_TEST_ONLY") == "example":
+                    print("Example acceptance passed: project card opened a real editable project.")
+                    browser.close()
+                    return
+                page.goto(origin)
                 page.get_by_role("button", name="New project").click()
                 page.get_by_label("Project title", exact=True).fill("Rooftop demo · စမ်းသပ်မှု")
                 page.get_by_role("button", name="Create project").click()

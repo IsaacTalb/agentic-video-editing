@@ -206,6 +206,15 @@ def capabilities():
     }
 
 
+@app.get("/api/examples/{example_key}")
+def example(example_key: str):
+    # Only committed stock templates, never an arbitrary caller-provided file.
+    source = {"space": "space.json", "gear": "gear.json", "three-voices": "three-voices.json"}.get(example_key)
+    if source is None:
+        raise Problem(404, "That studio example is not available.")
+    return Episode.model_validate_json((settings.REPO / "examples" / source).read_bytes()).model_dump()
+
+
 @app.get("/api/projects")
 def projects(request: Request):
     return {"projects": store(request).projects()}

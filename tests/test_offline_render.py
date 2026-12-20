@@ -6,6 +6,9 @@ import tempfile
 import unittest
 import wave
 
+from PIL import ImageChops
+
+from integrations.ffmpeg.illustrate import draw_frame
 from integrations.ffmpeg.render import (ARTIFACTS, RATE, RenderCancelled, RenderError,
                                         build_plan, render_episode)
 
@@ -33,6 +36,23 @@ class OfflinePlanTests(unittest.TestCase):
         drop = build_plan(example())[1]
         self.assertEqual(drop["cues"][0]["at"],drop["impactFrame"])
         self.assertEqual([l["slot"] for l in build_plan(example("three-voices.json"))[0]["lines"]],[1,2,3])
+
+    def test_cinematic_frames_are_deterministic_distinct_and_animated(self):
+        e=example()
+        shots=e["shots"]
+        plan=build_plan(e)
+        self.assertEqual(plan[-1]["end"],206)
+        frames=[draw_frame(e,s,p,f,360,640) for s,p,f in zip(shots,plan,[14,18,42])]
+        repeat=draw_frame(e,shots[1],plan[1],18,360,640)
+        self.assertEqual(frames[1].tobytes(),repeat.tobytes())
+        for first,second in zip(frames,frames[1:]):
+            difference=ImageChops.difference(first,second).getbbox()
+            self.assertGreater(difference[2]-difference[0],300)
+            self.assertGreater(difference[3]-difference[1],300)
+        later=draw_frame(e,shots[1],plan[1],26,360,640)
+        self.assertIsNotNone(ImageChops.difference(later.crop((120,290,240,450)),frames[1].crop((120,290,240,450))).getbbox())
+        landscape=draw_frame(e,shots[2],plan[2],38,640,360)
+        self.assertEqual(landscape.size,(640,360))
 
     def test_unknown_native_or_recipes_fail_visibly(self):
         for changes in ({"nativeTimeline": {"edited": True}}, {"fps":60}, {"environment":"unknown"}):
@@ -75,7 +95,8 @@ class OfflineMP4Tests(unittest.TestCase):
             # differently; exact frame count and audio sample rate are separate checks.
             self.assertAlmostEqual(result["durationSeconds"],result["masterFrames"]/24,delta=0.001)
             self.assertGreater(result["captionCues"],0)
-            self.assertLess(result["audioPeakDbfs"],0)
+            self.assertLess(result["audioPeakDbfs"],-3)
+            self.assertEqual(result["syntheticSpeechLines"],4)
             self.assertTrue(result["syntheticDialogue"])
             for name in ARTIFACTS:
                 self.assertGreater((root/name).stat().st_size,0)

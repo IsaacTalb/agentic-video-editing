@@ -6,12 +6,15 @@ administrator rights, OpenClaw gateway token or model downloads are required.
 FFmpeg must provide H.264 (libx264) and AAC. A failed capability is reported;
 there is no silent codec or quality fallback.
 
-The three bundled episode files exercise original stock artwork: a rooftop
-with two blocky robots, a geometrically illustrated 12:24 gear pair, and an
+The three bundled episode files exercise original stock artwork: a cinematic rooftop
+with two expressive robots and a faceted star, a geometrically illustrated 12:24 gear pair, and an
 indoor conversation with an off-screen third character. These are deliberately
 illustrated previews, **not** Blender scenes, recorded dialogue, Sculta-generated
-geometry or real ASR. The sounds are generated test tones; the bright bell is
-anchored to the drawn prop landing. The gear angular velocity ratio is 2:1, in
+geometry or real ASR. *A Little Space* uses four bundled offline synthetic takes for two robot
+voices, exactly matched by line text and voice slot. Changed lines fall back
+to visibly disclosed timing tones; this demo does not contact a speech service.
+The rooftop soundscape is synthetic: city hum, incoming whirr, an impact chime
+locked to the landing, a flare and a paper rustle on the payoff. The gear angular velocity ratio is 2:1, in
 opposite directions; it is a stylized illustration, not a physical model.
 
 ## Outputs
@@ -20,7 +23,7 @@ opposite directions; it is a stylized illustration, not a physical model.
   **soft** subtitles. The image track is free of burned captions.
 - `captions.srt` and `captions.vtt`: UTF-8 estimated line-based timings on the
   absolute 24 fps master timeline. The short caption groups aren't ASR/word alignment.
-- `mix.wav`, `dialogue.wav`, and `sfx.wav`: 48 kHz PCM mix and test stems.
+- `mix.wav`, `dialogue.wav`, and `sfx.wav`: 48 kHz PCM mix and isolated source stems.
 - `poster.jpg`, `credits.txt`, and `qa.json`: cover, attribution, and QA report
   (dimensions, frame count, stream formats, duration, full audio/video decode,
   measured sample peak and file hashes). No claim about perceptual loudness.

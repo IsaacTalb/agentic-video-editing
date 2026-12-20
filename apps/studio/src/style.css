@@ -152,3 +152,24 @@ a{color:var(--purple)}
 .planner-body label{display:grid;gap:.3rem;font-weight:600;width:100%;min-width:0}
 .planner-body select{max-width:100%}
 .planner-body textarea{width:100%}
+
+/* A quiet, illustrated entry point to the real offline example. */
+.studio-sample{
+  position:relative;isolation:isolate;display:flex;align-items:center;min-height:9.5rem;
+  overflow:hidden;margin:0 0 1rem;padding:1.25rem 1.5rem;
+  background:linear-gradient(110deg,#1a2033 10%,#292547 56%,#514176 100%);
+  border-color:#554970
+}
+.studio-sample>div:first-child{position:relative;z-index:1;max-width:75%}
+.studio-sample h2{font-size:clamp(1.3rem,4vw,2rem);margin:.15rem 0 .3rem;letter-spacing:-.035em}
+.studio-sample p:not(.eyebrow){margin:.25rem 0 .9rem;color:#e6def9;font-size:.9rem}
+.sample-art{position:absolute;inset:0 0 0 57%;pointer-events:none;background:
+  radial-gradient(circle at 55% 50%,#e6a95943 0%,#d6893f18 22%,transparent 58%),
+  radial-gradient(circle at 24% 24%,#fff8 0 1px,transparent 2px),
+  radial-gradient(circle at 76% 20%,#fff9 0 1px,transparent 2px),
+  radial-gradient(circle at 83% 67%,#f4ac8199 0 1px,transparent 2px)}
+.sample-art span{position:absolute;top:50%;left:55%;width:clamp(3.6rem,12vw,7.5rem);aspect-ratio:1;
+  translate:-50% -50%;rotate:12deg;filter:drop-shadow(0 0 .9rem #f2a74d77)}
+.sample-art span::after{content:"";display:block;width:100%;height:100%;clip-path:polygon(50% 3%,61% 36%,97% 38%,69% 60%,78% 94%,50% 73%,22% 94%,31% 60%,3% 38%,39% 36%);
+  background:linear-gradient(150deg,#fff8ce 6%,#ffcc82 54%,#c97243 97%)}
+@media(max-width:600px){.studio-sample{padding:1rem}.studio-sample>div:first-child{max-width:83%}.sample-art{opacity:.52;inset:0 0 0 63%}}

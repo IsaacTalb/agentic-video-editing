@@ -96,19 +96,43 @@ def _robot(draw, x, floor, scale, character, bob, talking, blink, wave):
 
 
 def _gear(draw, x, y, r, count, angle, color, shadow):
-    verts=[]
-    for j in range(count * 4):
-        a = angle + 2*pi*j/(count*4)
-        rr = r * (1 if j % 4 in (1,2) else .875)
-        verts.append((x + rr*cos(a), y + rr*sin(a)))
-    draw.polygon([(a+3,b+5) for a,b in verts], fill=shadow)
-    draw.polygon(verts, fill=color)
-    draw.ellipse((x-r*.36,y-r*.36,x+r*.36,y+r*.36), fill="#273551")
-    a = angle + pi/2
-    draw.ellipse((x+r*.67*cos(a)-3,y+r*.67*sin(a)-3,x+r*.67*cos(a)+3,y+r*.67*sin(a)+3), fill="#fcfcf9")
+    facets=[]
+    for j in range(count*4):
+        a=angle+2*pi*j/(count*4)
+        rr=r*(1 if j%4 in (1,2) else .875)
+        facets.append((x+rr*cos(a),y+rr*sin(a),a))
+    sx=r*.06
+    sy=r*.11
+    draw.ellipse((x-r*.96,y-r*.78,x+r*1.05,y+r*1.03),fill="#111b31")
+    draw.polygon([(a+sx,b+sy) for a,b,_ in facets],fill=shadow)
+    draw.polygon([(a,b) for a,b,_ in facets],fill=color)
+    rim=[(x+(a-x)*.93,y+(b-y)*.93) for a,b,_ in facets]
+    def tint(c,m):
+        return tuple(min(255,max(0,round(int(c[i:i+2],16)*m))) for i in (1,3,5))
+    for j,(a,b,t) in enumerate(facets):
+        k=(j+1)%len(facets)
+        c,d,_=facets[k]
+        draw.polygon([(a,b),(c,d),rim[k],rim[j]],fill=tint(color,.96+.28*sin(t+1.3)))
+    for j in range(5):
+        q=angle+j*2*pi/5
+        xx=x+r*.61*cos(q)
+        yy=y+r*.61*sin(q)
+        h=r*.086
+        draw.ellipse((xx-h,yy-h,xx+h,yy+h),fill=shadow)
+        draw.arc((xx-h,yy-h,xx+h,yy+h),0,180,fill=tint(color,1.23),width=max(1,int(r*.012)))
+    for scale,z in ((.42,shadow),(.38,tint(color,.64)),(.33,"#263553")):
+        d=r*scale
+        draw.ellipse((x-d,y-d,x+d,y+d),fill=z)
+    a=angle+pi/2
+    q=r*.045
+    cx=x+r*.79*cos(a); cy=y+r*.79*sin(a)
+    draw.ellipse((cx-q,cy-q,cx+q,cy+q),fill="#fff8dc")
 
 
 def draw_frame(episode, shot, plan, local_frame, width, height):
+    if episode["environment"] == "demo-rooftop" and shot.get("prop") in {None, "demo-star"}:
+        from .rooftop import draw
+        return draw(episode,shot,plan,local_frame,width,height)
     im = background(width,height,episode["environment"]).copy()
     d = ImageDraw.Draw(im)
     u = min(width / 360, height / 540)

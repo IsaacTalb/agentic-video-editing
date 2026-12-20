@@ -39,3 +39,5 @@ Run the offline demo before enabling an adapter. Next: finish the pinned editor 
 - No physical Windows/Edge, GPU, real Gemini, real Whisper model, or live local-model endpoint test was performed. Check CI separately from the tests listed here.
 
 An early CI run revealed two portability issues: legitimate Windows short-name paths were rejected by CLI import, and an FFmpeg version used a different container time base. The correction preserves reparse-point rejection and asserts exact frames plus a small duration tolerance. See the latest workflow for OS-specific results.
+
+The improved A Little Space example is available from Projects as an editable copy. Its illustrated story uses distinct camera framing, a rotating faceted star, action-specific effects and four bundled synthetic speech takes. Native OpenReel and on-device GPU verification are still separate.

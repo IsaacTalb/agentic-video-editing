@@ -134,6 +134,13 @@ function App(){
   async function loadVersions(id:string){setVersions((await get<{versions:Version[]}>(`/api/projects/${id}/versions`)).versions);}
   function openProject(id:string){if(confirmDiscard())void perform(()=>get<Project>("/api/projects/"+id),p=>useProject(p));}
   function create(episode:Episode){if(confirmDiscard())void perform(()=>write<ConstructorResult>("/api/projects","POST",episode),async p=>{setCreation(false);setTitle("");useProject(p);await refreshProjects();},"Project created.");}
+  function loadRooftopSample(){
+    if(busy||!confirmDiscard())return;
+    void perform(async ()=>{
+      const episode=await get<Episode>("/api/examples/space");
+      return write<Project>("/api/projects","POST",episode);
+    },async p=>{setCreation(false);useProject(p);await refreshProjects();},"Editable example created. Choose Render draft to try it.");
+  }
   async function importProject(e:ChangeEvent<HTMLInputElement>){
     const file=e.target.files?.[0];e.target.value="";if(!file)return;
     if(file.size>2_000_000){setError("Choose an episode file under 2 MB.");return;}
@@ -217,6 +224,15 @@ function App(){
           <Heading eyebrow="LOCAL WORKSPACE" title="Projects" description="Write, assemble and render short videos without leaving this computer." actions={<><label className="button file-button"><input type="file" accept=".json,.txt" onChange={e=>void importProject(e)} disabled={busy}/><Icon name="render"/>Import episode</label>{projectButton}</>}/>
           {creation&&<form className="panel creation" onSubmit={e=>{e.preventDefault();if(title.trim())create(freshEpisode(title.trim()));}}><label htmlFor="new-title">Project title</label><div className="actions"><input id="new-title" autoFocus value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} required placeholder="e.g. A Little Space"/><button className="primary" disabled={busy||!title.trim()}>Create project</button><button type="button" onClick={()=>setCreation(false)}>Cancel</button></div></form>}
           <div className="feature"><div className="feature-art" aria-hidden="true"><i/><i/><i/><i/></div><div><p className="eyebrow">STUDIO / OFFLINE WORKFLOW</p><h2>From first line<br/>to final frame.</h2><p>Start with a script. Keep every take, edit and export in your local project.</p></div><Pill kind="accent">STUDIO v0.1</Pill></div>
+          <section className="studio-sample panel" aria-labelledby="sample-episode">
+            <div>
+              <p className="eyebrow">Featured offline example</p>
+              <h2 id="sample-episode">A Little Space</h2>
+              <p>Two rooftop robots. One falling star. One very big misunderstanding.</p>
+              <button type="button" onClick={loadRooftopSample} disabled={busy}><Icon name="board"/>Open editable example</button>
+            </div>
+            <div className="sample-art" aria-hidden="true"><span /></div>
+          </section>
           <LocalPlanner onCreate={create} disabled={busy}/>
           <section className="project-list"><div className="section-heading"><div><p className="eyebrow">LIBRARY</p><h2>{archived?"Archived projects":"Recent projects"}</h2></div><div className="actions"><label className="search"><Icon name="search"/><input aria-label="Search projects" placeholder="Search projects" value={search} onChange={e=>setSearch(e.target.value)}/></label><button aria-pressed={archived} onClick={()=>setArchived(x=>!x)}>{archived?"Active projects":"Archive"}</button></div></div>
           {projects.filter(p=>p.archived===archived&&p.title.toLocaleLowerCase().includes(search.toLocaleLowerCase())).length ?
