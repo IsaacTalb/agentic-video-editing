@@ -133,6 +133,9 @@ def parser():
     commands = cli.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor")
     commands.add_parser("editorial", help="Validate a short-form production brief without the server.")
+    commands.add_parser("props", help="Build reusable Sculta props locally.")
+    commands.add_parser("voice", help="Plan or generate explicitly enabled Gemini speech takes.")
+    commands.add_parser("sfx", help="Choose or generate short local transition sounds.")
     commands.add_parser("capabilities")
     projects = commands.add_parser("projects").add_subparsers(dest="action", required=True)
     projects.add_parser("list")
@@ -186,8 +189,13 @@ def run(args):
             server = request("GET", "/api/capabilities")
         except ClientError:
             server = None
+        sculta_wasm = bool(shutil.which("node")) and (settings.REPO / "integrations/sculta/node_modules/sculta-3d/bin/sculta.mjs").is_file()
         return {"url": settings.origin(), "python": ".".join(map(str, sys.version_info[:3])),
                 "tools": {key: bool(shutil.which(key)) for key in ("git", "node", "pnpm", "ffmpeg", "ffprobe", "blender", "sculta")},
+                "production": {"scultaLocalDiscovered": sculta_wasm, "transitionSfx": "offline",
+                               "geminiOwnerEnabled": os.getenv("STUDIO_GEMINI_TTS_ENABLED") == "1",
+                               "geminiKeyConfigured": bool(os.getenv("GEMINI_API_KEY")),
+                               "geminiConnectionChecked": False},
                 "server": server}
     if command == "capabilities":
         return request("GET", "/api/capabilities")
@@ -232,11 +240,19 @@ def run(args):
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
-    # This read-only subcommand works without a running Studio or local API token.
-    editorial_args = [argument for argument in args if argument != "--json"]
-    if editorial_args and editorial_args[0] == "editorial":
-        from integrations.editorial.preflight import main as editorial_main
-        return editorial_main([*editorial_args[1:], *(["--json"] if "--json" in args else [])])
+    # Fixed local workflows; never import a module named by untrusted input.
+    local_args = [argument for argument in args if argument != "--json"]
+    if local_args and local_args[0] in {"editorial", "props", "voice", "sfx"}:
+        command = local_args[0]
+        if command == "editorial":
+            from integrations.editorial.preflight import main as local_main
+        elif command == "props":
+            from integrations.sculta.cli import main as local_main
+        elif command == "voice":
+            from integrations.gemini.cli import main as local_main
+        else:
+            from integrations.audio.cli import main as local_main
+        return local_main([*local_args[1:], *(["--json"] if "--json" in args else [])])
     formatted = "--json" not in args
     args = [arg for arg in args if arg != "--json"]
     try:

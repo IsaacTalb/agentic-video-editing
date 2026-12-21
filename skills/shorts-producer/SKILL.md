@@ -14,3 +14,14 @@ Use the owner's local Agentic Video Editing checkout, not an unrelated repo or t
 5. **Handoff.** Return the approved local draft, suggested platform copy, and one test hypothesis. Keep future results in a local log; don't post, schedule, spend money, upload, or collect analytics unless separately authorized. Confirm release approval for the actual cut; do not treat a passing checker or a drafted caption as permission to export or publish.
 
 For a plan-only request, stop after a checked brief and storyboard. If a device or tool is unavailable, return the best usable plan and name the blocker instead of inventing a completed edit.
+
+
+## Production assets
+
+Prefer Sculta for reusable geometric props. Use the restricted Studio
+`props` command and preview its GLB before import; never execute generated
+DSL or start Blender as a fallback. For a named transition cue, use the
+offline `sfx list` and generation workflow, then align its cut anchor by ear.
+Use `voice plan` to show the lines, cache and planned budget first; never add
+network flags or retry an uncertain Gemini request without the owner's
+permission. See the production assets section of `docs/OPENCLAW.md`.

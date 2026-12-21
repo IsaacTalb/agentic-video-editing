@@ -11,8 +11,10 @@ import tempfile
 from pathlib import Path
 
 VERSION = "0.4.7"
+KINDS = ("box", "token", "sphere", "cone", "ring")
 MAX_GLB = 4 * 1024 * 1024
 MAX_PREVIEW = 8 * 1024 * 1024
+MAX_PREVIEW_DIMENSION = 2048
 
 
 def _triplet(value, limit):
@@ -36,8 +38,16 @@ def compile_recipe(recipe: dict) -> str:
         primitive = f"box({dx}, {dy}, {dz})"
     elif kind == "token" and dx == dy:
         primitive = f"cyl({dx / 2:.1f}, {dz})"
+    elif kind == "sphere" and dx == dy == dz:
+        primitive = f"sphere({dx / 2:.1f})"
+    elif kind == "cone" and dx == dy:
+        primitive = f"cone({dx / 2:.1f}, 0, {dz})"
+    elif kind == "ring" and dx == dy and 2 * dz < dx:
+        # Outside diameter X/Y = 2*(major radius + tube radius).
+        primitive = f"torus({(dx - dz) / 2:.1f}, {dz / 2:.1f})"
     else:
-        raise ValueError("Only box and equal-diameter token recipes are supported.")
+        raise ValueError("Choose box, token, sphere, cone or ring. Token/cone/ring require equal X/Y; "
+                         "sphere requires equal X/Y/Z; ring thickness must be less than half its diameter.")
     color = ", ".join(f"{v / 255:.6f}" for v in rgb)
     return f'units("mm")\n{primitive} | mat("studio_prop", color=({color}))\n'
 
@@ -55,7 +65,7 @@ def inspect_glb(path: Path) -> dict:
         bin_len, bin_tag = struct.unpack("<I4s", stream.read(8))
         if bin_tag != b"BIN\0" or bin_len == 0 or stream.tell() + bin_len != size:
             raise ValueError("Invalid GLB buffer.")
-    if metadata.get("asset", {}).get("version") != "2.0":
+    if not isinstance(metadata, dict) or metadata.get("asset", {}).get("version") != "2.0":
         raise ValueError("Invalid glTF asset version.")
     for item in (*metadata.get("buffers", []), *metadata.get("images", [])):
         if "uri" in item:
@@ -96,7 +106,7 @@ def generate(recipe: dict, output_dir: Path, executable: Path | None = None) -> 
         raise FileExistsError("Prop output location already exists.")
     output_dir.parent.mkdir(parents=True, exist_ok=True)
     version = subprocess.run([*command, "--version"], check=True, capture_output=True, timeout=10, text=True)
-    if not re.fullmatch(r"sculta\s+(?:v)?0\.4\.7", version.stdout.strip(), flags=re.IGNORECASE):
+    if not re.fullmatch(r"sculta\s+(?:v)?" + re.escape(VERSION), version.stdout.strip(), flags=re.IGNORECASE):
         raise ValueError(f"Configure the tested/pinned Sculta version {VERSION}.")
     scratch = Path(tempfile.mkdtemp(prefix=".sculta-", dir=output_dir.parent))
     try:
@@ -105,14 +115,23 @@ def generate(recipe: dict, output_dir: Path, executable: Path | None = None) -> 
                        input=script.encode("ascii"), cwd=scratch, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, check=True, timeout=60)
         summary = inspect_glb(props)
-        if not 16 <= preview.stat().st_size <= MAX_PREVIEW:
+        if not 45 <= preview.stat().st_size <= MAX_PREVIEW:
             raise ValueError("Invalid preview size.")
         with preview.open("rb") as stream:
-            if stream.read(8) != b"\x89PNG\r\n\x1a\n":
+            if stream.read(16) != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR":
                 raise ValueError("Invalid preview type.")
+            width, height = struct.unpack(">II", stream.read(8))
+            if not 1 <= width <= MAX_PREVIEW_DIMENSION or not 1 <= height <= MAX_PREVIEW_DIMENSION:
+                raise ValueError("Invalid preview dimensions.")
         summary.update({"format": "glTF 2.0", "units": "metres", "recipeUnits": "millimetres",
                         "kind": recipe["kind"], "sculta": VERSION,
-                        "sha256": hashlib.sha256(props.read_bytes()).hexdigest()})
+                        "dimensionsMm": recipe["dimensionsMm"], "colorRgb": recipe["colorRgb"],
+                        "previewPixels": [width, height],
+                        "sha256": hashlib.sha256(props.read_bytes()).hexdigest(),
+                        "previewSha256": hashlib.sha256(preview.read_bytes()).hexdigest(),
+                        "recipeSha256": hashlib.sha256(
+                            json.dumps(recipe, sort_keys=True, separators=(",", ":")).encode("ascii")
+                        ).hexdigest()})
         (scratch / "receipt.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         (scratch / "recipe.json").write_text(json.dumps(recipe, indent=2) + "\n", encoding="utf-8")
         (scratch / "recipe.sculta").write_text(script, encoding="ascii")

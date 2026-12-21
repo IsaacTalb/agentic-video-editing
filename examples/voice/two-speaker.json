@@ -1,0 +1,10 @@
+{
+  "cast": {
+    "1": {"voice": "Kore", "language": "en", "direction": "quiet curiosity; conversational"},
+    "2": {"voice": "Puck", "language": "en", "direction": "friendly, quick explanation"}
+  },
+  "lines": [
+    {"slot": 1, "text": "Why did the little gear spin twice?"},
+    {"slot": 2, "text": "It has half as many teeth. Follow the yellow mark."}
+  ]
+}

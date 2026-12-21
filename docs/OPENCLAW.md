@@ -67,3 +67,31 @@ Ask OpenClaw:
 The skill cannot guarantee engagement or make new footage out of arbitrary
 prompts. Log the results of posted variants locally so your next request can
 give OpenClaw actual watch/hold, share and comment evidence rather than guesses.
+
+## Production assets: props, dialogue and short sounds
+
+Use only the following fixed commands and local owner-approved inputs. These
+are separate from storyboard planning and do not publish, modify an existing
+timeline, or call a provider during an offline render.
+
+```powershell
+.\studio.cmd props validate --preset ring --json
+.\studio.cmd props generate --preset ring --out .build\assets\ring-v1 --json
+.\studio.cmd voice plan examples\voice\two-speaker.json --json
+.\studio.cmd sfx list --json
+.\studio.cmd sfx pack --out-dir .build\assets\transition-pack --json
+```
+
+- **3D:** Reuse an existing prop when possible. Use [Sculta](SCULTA_WORKFLOW.md)
+  for solid geometric props and editable, restricted recipes; import the GLB
+  into Media and review it there. Do not launch Blender as a fallback. Rigs,
+  deformations, and rendered camera/lighting animation remain separate work.
+- **Dialogue:** The [Gemini workflow](GEMINI_WORKFLOW.md) plans requested lines,
+  cache hits and budget without contacting Google. A live request requires
+  the owner's enablement, daily budget, credential, and explicit per-run
+  permission. Never retry an uncertain provider outcome or expose a key.
+  Review the WAV takes in Sound → Dialogue before placing them.
+- **Transitions:** Use [short WAV presets](SOUND_WORKFLOW.md) where a cut needs
+  a cue. Align the manifest's anchor with the edit, listen under the dialogue,
+  and skip a cue that distracts. Import as Effects to audition and reuse.
+  No sound is added to a real edit just by importing it.

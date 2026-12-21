@@ -173,3 +173,7 @@ a{color:var(--purple)}
 .sample-art span::after{content:"";display:block;width:100%;height:100%;clip-path:polygon(50% 3%,61% 36%,97% 38%,69% 60%,78% 94%,50% 73%,22% 94%,31% 60%,3% 38%,39% 36%);
   background:linear-gradient(150deg,#fff8ce 6%,#ffcc82 54%,#c97243 97%)}
 @media(max-width:600px){.studio-sample{padding:1rem}.studio-sample>div:first-child{max-width:83%}.sample-art{opacity:.52;inset:0 0 0 63%}}
+
+.production-tip{margin-bottom:.9rem}
+.production-tip p{margin:.35rem 0 0}
+.production-tip code{overflow-wrap:anywhere}

@@ -1,4 +1,4 @@
-"""Optional, opt-in Gemini speech. No UI, worker, or CLI calls this implicitly."""
+"""Optional Gemini speech. No UI, worker, or CLI calls the provider implicitly."""
 from __future__ import annotations
 
 import base64
@@ -144,6 +144,10 @@ def decode_take(key: str, data: bytes, cached: bool) -> Take:
     return Take(key, data, out.getvalue(), rate, count / rate, activity, cached)
 
 
+def _utc_day() -> str:
+    return dt.datetime.now(dt.timezone.utc).date().isoformat()
+
+
 class Speech:
     """Local cache/ledger. Configure enabled and daily cap outside user/project input."""
     def __init__(
@@ -176,20 +180,45 @@ class Speech:
                 (state, original, key),
             )
 
-    def synthesize(self, text: str, casting: Casting, *, allow_network: bool = False) -> Take:
+    @staticmethod
+    def cache_key(text: str, casting: Casting, model: str = MODEL) -> str:
         if not isinstance(text, str) or not 1 <= len(text.strip()) <= 1000 or len(text) > 1000:
             raise ValueError("A nonempty line of at most 1,000 characters is required.")
-        key = hashlib.sha256(json.dumps(
-            [VERSION, self.model, text, asdict(casting), {"format": "audio/wav", "sample_rate": 24000}],
+        return hashlib.sha256(json.dumps(
+            [VERSION, model, text, asdict(casting), {"format": "audio/wav", "sample_rate": 24000}],
             sort_keys=True, ensure_ascii=False, separators=(",", ":"),
         ).encode()).hexdigest()
-        date = dt.datetime.now(dt.timezone.utc).date().isoformat()
+
+    @staticmethod
+    def inspect_ledger(ledger: Path, keys: set[str]) -> tuple[dict[str, str], int]:
+        """Plan-only snapshot: do not create a ledger or reserve quota."""
+        if not ledger.exists():
+            return {}, 0
+        try:
+            with closing(sqlite3.connect(f"{ledger.resolve().as_uri()}?mode=ro", uri=True, timeout=10)) as db:
+                db.execute("BEGIN")
+                states = {}
+                for key in keys:
+                    row = db.execute("SELECT state FROM speech_attempt WHERE cache_key=?", (key,)).fetchone()
+                    if row:
+                        states[key] = row[0]
+                used, = db.execute("SELECT COUNT(*) FROM speech_attempt WHERE utc_day=?", (_utc_day(),)).fetchone()
+                return states, used
+        except sqlite3.Error:
+            raise SpeechError("Speech ledger is unavailable. No network request was issued.") from None
+
+    def synthesize(self, text: str, casting: Casting, *, allow_network: bool = False) -> Take:
+        key = self.cache_key(text, casting, self.model)
+        date = _utc_day()
         try:
             with closing(self._connect()) as db, db:
                 db.execute("BEGIN IMMEDIATE")
                 row = db.execute("SELECT state, original_wav FROM speech_attempt WHERE cache_key=?", (key,)).fetchone()
                 if row and row[0] == "succeeded":
-                    return decode_take(key, row[1], True)
+                    try:
+                        return decode_take(key, row[1], True)
+                    except (ValueError, TypeError, EOFError, wave.Error):
+                        raise SpeechError("Cached audio is unreadable. No network request was issued.") from None
                 if row:
                     raise OutcomeUnknown("This exact request already has an unresolved or rejected attempt. No retry issued.")
                 if not self.enabled or not allow_network:

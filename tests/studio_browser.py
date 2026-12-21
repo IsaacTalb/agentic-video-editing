@@ -83,9 +83,27 @@ def run():
                 launch: dict = {"headless": True}
                 if executable := os.environ.get("AVE_TEST_CHROMIUM"):
                     launch["executable_path"] = executable
+                prop = os.environ.get("AVE_TEST_SCULTA_GLB")
+                if prop:
+                    launch["args"] = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
                 browser = playwright.chromium.launch(**launch)
                 page = browser.new_page(viewport={"width": 1366, "height": 768})
                 expect.set_options(timeout=10000)
+                if prop:
+                    page.goto(origin)
+                    page.get_by_role("button", name="Media", exact=True).click()
+                    source = Path(prop)
+                    page.locator("input[type=file]").set_input_files(source)
+                    asset = page.get_by_role("button", name=source.name, exact=False)
+                    expect(asset).to_be_visible()
+                    asset.click()
+                    expect(page.get_by_role("button", name="Fit / reset view", exact=True)).to_be_enabled(timeout=20000)
+                    expect(page.locator(".model-canvas canvas")).to_have_count(1)
+                    page.get_by_role("button", name="Turntable", exact=True).click()
+                    expect(page.get_by_role("button", name="Stop turntable", exact=True)).to_be_visible()
+                    print("Sculta GLB browser acceptance: import, interactive WebGL preview and turntable.")
+                    browser.close()
+                    return
                 if os.environ.get("AVE_TEST_ONLY") == "planner":
                     check_planner(page, origin)
                     browser.close()
@@ -127,6 +145,13 @@ def run():
                 expect(page.get_by_role("button", name="Test Bell.wav", exact=False)).to_be_visible()
                 page.get_by_role("button", name="Test Bell.wav", exact=False).click()
                 expect(page.locator("audio")).to_be_visible()
+                expect(page.get_by_text("0.25 s", exact=True)).to_be_visible()
+                expect(page.get_by_role("link", name="Download original")).to_have_attribute("download", "Test Bell.wav")
+                page.get_by_role("combobox", name="Sound category").select_option("dialogue")
+                expect(page.get_by_role("button", name="Test Bell.wav", exact=False)).to_have_count(0)
+                page.get_by_role("combobox", name="Sound category").select_option("sfx")
+                expect(page.get_by_role("button", name="Test Bell.wav", exact=False)).to_be_visible()
+                page.get_by_role("button", name="Test Bell.wav", exact=False).click()
 
                 screenshots = os.environ.get("AVE_SCREENSHOTS")
                 if screenshots:

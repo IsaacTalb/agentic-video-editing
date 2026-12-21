@@ -16,6 +16,8 @@ const when=(s:string)=>{const d=new Date(s);return Number.isNaN(d.valueOf())?s:d
 const mediaKind=(name:string)=>name.toLowerCase().split(".").pop()??"";
 const mediaTypes={mp4:"video",mov:"video",webm:"video",png:"image",jpg:"image",jpeg:"image",webp:"image",wav:"dialogue",mp3:"dialogue",ogg:"dialogue",flac:"dialogue",glb:"prop",srt:"caption",vtt:"caption"} as Record<string,string>;
 const mediaAccept=Object.keys(mediaTypes).map(e=>"."+e).join(",");
+const audioKinds=new Set(["wav","mp3","flac","ogg"]);
+const audioCategories=[["dialogue","Dialogue"],["ambience","Ambience"],["foley","Foley"],["sfx","Effects"],["music","Music"]] as const;
 const fileLabel=(n:string)=>n==="final.mp4"?"Review MP4":n;
 const qualitySizes:Record<string,string>={draft:"360 × 640 · 12 fps",standard:"720 × 1280 · 24 fps",final:"1080 × 1920 · 24 fps"};
 const lastVideo=(jobs:Job[],id:string)=>jobs.find(j=>j.projectId===id&&j.state==="succeeded"&&j.files.some(f=>f.endsWith(".mp4")));
@@ -47,6 +49,7 @@ function App(){
   const [search,setSearch]=useState("");
   const [mediaSearch,setMediaSearch]=useState("");
   const [category,setCategory]=useState("auto");
+  const [roleFilter,setRoleFilter]=useState("all");
   const [diff,setDiff]=useState<{changedLineIds:string[];changedShotIds:string[];shotOrderChanged:boolean;lockedShotConflicts:string[]}|null>(null);
   const [selectedAsset,setSelectedAsset]=useState<Asset|null>(null);
   const [quality,setQuality]=useState("draft");
@@ -63,8 +66,15 @@ function App(){
   const queued=jobs.filter(j=>["queued","waiting","running"].includes(j.state)).length;
   const completed=project?lastVideo(jobs,project.id):undefined;
   const chosenShot=draft?.shots.find(s=>s.id===shot)??draft?.shots[0];
+  const filteredMedia=media.filter(asset=>{
+    const allowedRole=view!=="Sound"||(audioKinds.has(mediaKind(asset.name))&&(roleFilter==="all"||asset.category===roleFilter));
+    return allowedRole&&asset.name.toLocaleLowerCase().includes(mediaSearch.toLocaleLowerCase());
+  });
 
   function route(next:View,id=project?.id??null){
+    if(next!==view&&(next==="Sound"||next==="Media")){
+      setCategory("auto");setRoleFilter("all");setSelectedAsset(null);
+    }
     setView(next);setMobileNavigation(false);
     const q=new URLSearchParams();if(id)q.set("project",id);if(next!=="Projects")q.set("view",next);
     window.history.replaceState(null,"",q.size?"?"+q.toString():location.pathname);
@@ -163,10 +173,10 @@ function App(){
   function mutateJob(id:string,action:"cancel"|"resume"){void perform(()=>write<Job>(`/api/jobs/${id}/${action}`,"POST",{}),refreshJobs,action==="cancel"?"Cancellation requested.":"Job returned to the queue.");}
   async function importMedia(files:FileList|File[]){
     if(!files.length)return;
-    setBusy(true);setError("");setNotice("");
+    setRoleFilter("all");setMediaSearch("");setBusy(true);setError("");setNotice("");
     const failed:string[]=[];let count=0;
     for(const file of Array.from(files)){
-      const multipart=new FormData();multipart.append("file",file);multipart.append("category",category!=="auto"?category:view==="Sound"?"sfx":mediaTypes[mediaKind(file.name)]??"unknown");
+      const multipart=new FormData();multipart.append("file",file);multipart.append("category",category!=="auto"?category:view==="Sound"?(audioKinds.has(mediaKind(file.name))?"sfx":"unknown"):mediaTypes[mediaKind(file.name)]??"unknown");
       try{const asset = await write<Asset>("/api/media","POST",multipart);if(asset.id&&count===0)setSelectedAsset(asset);count++;}
       catch(e){failed.push(file.name+": "+msg(e));}
     }
@@ -276,19 +286,23 @@ function App(){
         </>)}
         {view==="Cast & Voices"&&<>
           <Heading eyebrow="03 / CAST" title="Cast & Voices" description="Use up to three voice slots. Reuse a slot across characters when needed."/>
-          {!draft?<Empty icon="cast" title="Open a project first"><button onClick={()=>route("Projects")}>Project library</button></Empty>:<div className="panel edit-panel form-list"><p className="muted">These are planning assignments. Live speech is not enabled. Import your own takes in Sound.</p>{draft.cast.map(c=><div className="form-grid" key={c.id}><label>Character name<input disabled={disabled} value={c.name} onChange={e=>{const name=e.target.value;edit({...draft,cast:draft.cast.map(p=>p.id===c.id?{...p,name}:p)});}}/></label><label>Character asset ID<input disabled={disabled} value={c.character} onChange={e=>{const character=e.target.value;edit({...draft,cast:draft.cast.map(p=>p.id===c.id?{...p,character}:p)});}}/></label><label>Voice slot<select disabled={disabled} value={c.voiceSlot} onChange={e=>{const voiceSlot=Number(e.target.value) as 1|2|3;edit({...draft,cast:draft.cast.map(p=>p.id===c.id?{...p,voiceSlot}:p)});}}><option value={1}>Voice 1</option><option value={2}>Voice 2</option><option value={3}>Voice 3</option></select></label></div>)}<button className="add" disabled={disabled||draft.cast.length>=12} onClick={()=>edit({...draft,cast:[...draft.cast,{id:uid("actor"),name:"New character",character:"demo-teal",voiceSlot:1}]})}><Icon name="plus"/>Add character</button></div>}
+          {!draft?<Empty icon="cast" title="Open a project first"><button onClick={()=>route("Projects")}>Project library</button></Empty>:<div className="panel edit-panel form-list"><p className="muted">These are planning assignments. Use the opt-in Gemini voice command to make WAV takes, or import your own under Sound → Dialogue.</p>{draft.cast.map(c=><div className="form-grid" key={c.id}><label>Character name<input disabled={disabled} value={c.name} onChange={e=>{const name=e.target.value;edit({...draft,cast:draft.cast.map(p=>p.id===c.id?{...p,name}:p)});}}/></label><label>Character asset ID<input disabled={disabled} value={c.character} onChange={e=>{const character=e.target.value;edit({...draft,cast:draft.cast.map(p=>p.id===c.id?{...p,character}:p)});}}/></label><label>Voice slot<select disabled={disabled} value={c.voiceSlot} onChange={e=>{const voiceSlot=Number(e.target.value) as 1|2|3;edit({...draft,cast:draft.cast.map(p=>p.id===c.id?{...p,voiceSlot}:p)});}}><option value={1}>Voice 1</option><option value={2}>Voice 2</option><option value={3}>Voice 3</option></select></label></div>)}<button className="add" disabled={disabled||draft.cast.length>=12} onClick={()=>edit({...draft,cast:[...draft.cast,{id:uid("actor"),name:"New character",character:"demo-teal",voiceSlot:1}]})}><Icon name="plus"/>Add character</button></div>}
         </>}
         {(view==="Media"||view==="Sound")&&<>
-          <Heading eyebrow={view==="Sound"?"05 / AUDIO":"04 / ASSETS"} title={view} description={view==="Sound"?"Audition original recordings and sort them by production role.":"Import reusable video, audio, images and embedded GLB assets."}/>
+          <Heading eyebrow={view==="Sound"?"05 / AUDIO":"04 / ASSETS"} title={view} description={view==="Sound"?"Audition dialogue and short transition effects. Filter by production role.":"Import reusable video, audio, images and embedded GLB assets."}/>
+          <div className="panel edit-panel production-tip">
+            {view==="Sound"?<><strong>Make a transition or bring your own takes</strong><p className="muted">Run <code>studio.cmd sfx list</code> offline. Import generated WAVs as Effects, or voice takes as Dialogue. Place cues against the edit in your timeline; importing alone doesn’t mix them into a render.</p></>:<><strong>Sculta-first prop workflow</strong><p className="muted">Run <code>studio.cmd props --help</code> for reusable models. Import the resulting self-contained GLB and orbit the preview here. A 3D prop isn’t a rigged actor or an automatic render.</p></>}
+          </div>
           <div className={dragging?"dropzone dragging":"dropzone"} onDragOver={e=>{e.preventDefault();setDragging(true);}} onDragLeave={()=>setDragging(false)} onDrop={e=>{e.preventDefault();setDragging(false);if(!busy)void importMedia(e.dataTransfer.files);}}>
-            <strong>Drop original files here</strong><small>Originals stay unchanged. Large media is streamed for preview.</small><div className="actions"><select aria-label="Import category" value={category} onChange={e=>setCategory(e.target.value)} disabled={busy}><option value="auto">Auto-detect</option><option value="video">Video</option><option value="image">Image</option><option value="prop">3D prop</option><option value="caption">Captions</option><option value="dialogue">Dialogue</option><option value="ambience">Ambience</option><option value="foley">Foley</option><option value="sfx">Effects</option><option value="music">Music</option></select><label className="button file-button"><input type="file" accept={view==="Sound"?".wav,.mp3,.ogg,.flac":mediaAccept} multiple disabled={busy} onChange={e=>{if(e.target.files)void importMedia(e.target.files);e.target.value="";}}/><Icon name="plus"/>Choose files</label></div>
+            <strong>Drop original files here</strong><small>Originals stay unchanged. Large media is streamed for preview.</small><div className="actions"><select aria-label="Import category" value={category} onChange={e=>setCategory(e.target.value)} disabled={busy}><option value="auto">Auto-detect</option>{view!=="Sound"&&<><option value="video">Video</option><option value="image">Image</option><option value="prop">3D prop</option><option value="caption">Captions</option></>}{audioCategories.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><label className="button file-button"><input type="file" accept={view==="Sound"?".wav,.mp3,.ogg,.flac":mediaAccept} multiple disabled={busy} onChange={e=>{if(e.target.files)void importMedia(e.target.files);e.target.value="";}}/><Icon name="plus"/>Choose files</label></div>
           </div>
           <div className="media-grid">
-            <section className="panel"><div className="panel-top"><strong>{view==="Sound"?"Recordings":"Media library"}</strong><label className="search"><Icon name="search"/><input aria-label="Search media" placeholder="Find media" value={mediaSearch} onChange={e=>setMediaSearch(e.target.value)}/></label></div>
-              {media.filter(a=>(view!=="Sound"||["wav","mp3","flac","ogg","m4a"].includes(mediaKind(a.name)))&&a.name.toLocaleLowerCase().includes(mediaSearch.toLocaleLowerCase())).map(a=><button key={a.id} className={selectedAsset?.id===a.id?"media-row selected":"media-row"} aria-pressed={selectedAsset?.id===a.id} onClick={()=>setSelectedAsset(a)}><Icon name={view==="Sound"?"sound":"media"}/><span><strong>{a.name}</strong><small>{a.category} · {(a.size/1024).toFixed(1)} KB</small></span></button>)}
-              {!media.length&&<p className="padded muted">Import a local file to see it here.</p>}
+            <section className="panel"><div className="panel-top"><strong>{view==="Sound"?"Sound library":"Media library"}</strong><label className="search"><Icon name="search"/><input aria-label="Search media" placeholder="Find media" value={mediaSearch} onChange={e=>setMediaSearch(e.target.value)}/></label></div>
+              {view==="Sound"&&<div className="padded"><label>Sound category <select aria-label="Sound category" value={roleFilter} onChange={e=>{setRoleFilter(e.target.value);setSelectedAsset(null);}}><option value="all">All sounds</option>{audioCategories.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label></div>}
+              {filteredMedia.map(a=><button key={a.id} className={selectedAsset?.id===a.id?"media-row selected":"media-row"} aria-pressed={selectedAsset?.id===a.id} onClick={()=>setSelectedAsset(a)}><Icon name={view==="Sound"?"sound":"media"}/><span><strong>{a.name}</strong><small>{a.category} · {(a.size/1024).toFixed(1)} KB</small></span></button>)}
+              {!filteredMedia.length&&<p className="padded muted">No matching assets. Import a local file or change the filter.</p>}
             </section>
-            <section className="panel edit-panel media-preview"><h2>Asset preview</h2>{selectedAsset?<><strong className="asset-title">{selectedAsset.name}</strong><AssetPreview key={selectedAsset.id} asset={selectedAsset}/><small className="mono muted break-word">SHA-256 · {selectedAsset.sha256}</small></>:<p className="muted">Select an item to see or audition the original.</p>}</section>
+            <section className="panel edit-panel media-preview"><h2>Asset preview</h2>{selectedAsset?<><strong className="asset-title">{selectedAsset.name}</strong><AssetPreview key={selectedAsset.id} asset={selectedAsset}/><a className="button" href={assetUrl(selectedAsset.id)} download={selectedAsset.name}>Download original</a><small className="mono muted break-word">SHA-256 · {selectedAsset.sha256}</small></>:<p className="muted">Select an item to see or audition the original.</p>}</section>
           </div>
         </>}
         {view==="Editor"&&<>
@@ -322,9 +336,17 @@ function App(){
   </div>;
 }
 
+function AudioAudition({url,name}:{url:string;name:string}){
+  const [duration,setDuration]=useState<number|null>(null);
+  const [failed,setFailed]=useState(false);
+  return <><audio controls preload="metadata" src={url} aria-label={"Audition "+name} onError={()=>setFailed(true)}
+    onLoadedMetadata={e=>{const seconds=e.currentTarget.duration;if(Number.isFinite(seconds))setDuration(seconds);}}/>
+    {duration!==null&&<small className="muted" aria-label="Audio duration">{duration.toFixed(2)} s</small>}
+    {failed&&<small className="muted">This browser couldn’t play the file. The original is still available to download.</small>}</>;
+}
 function AssetPreview({asset}:{asset:Asset}){
   const kind=mediaKind(asset.name),url=assetUrl(asset.id);
-  if(["wav","mp3","flac","ogg","m4a"].includes(kind))return <audio controls preload="metadata" src={url} aria-label={"Audition "+asset.name}/>;
+  if(audioKinds.has(kind))return <AudioAudition url={url} name={asset.name}/>;
   if(["mp4","webm","mov"].includes(kind))return <video controls preload="metadata" src={url} aria-label={asset.name}/>;
   if(["jpg","jpeg","png","webp","gif","avif"].includes(kind))return <img src={url} alt={asset.name}/>;
   if(kind==="glb")return <Suspense fallback={<p>Loading 3D tools…</p>}><ModelPreview url={url}/></Suspense>;

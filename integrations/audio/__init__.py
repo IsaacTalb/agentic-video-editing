@@ -1,0 +1,1 @@
+"""Offline transition sound synthesis."""
