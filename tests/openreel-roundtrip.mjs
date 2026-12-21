@@ -230,11 +230,28 @@ try {
       const engine = hook.audio.getExportEngine();
       await engine.initialize();
       const source = hook.project.getState().getFullProject();
-      const stream = engine.exportVideo(source, { format: "webm", codec: "vp9", width, height, frameRate: 24, smartRender: false });
-      let output;
-      do { output = await stream.next(); } while (!output.done);
-      if (!output.value?.blob || !output.value?.success) throw new Error(JSON.stringify(output.value?.error));
-      return [...new Uint8Array(await output.value.blob.arrayBuffer())];
+      // The pinned native engine streams to a file and returns status/stats,
+      // not a Blob. Use a real origin-private file for headless acceptance;
+      // the interactive editor continues to use its own save picker.
+      const root = await navigator.storage.getDirectory();
+      const name = "studio-e2e-native.webm";
+      const handle = await root.getFileHandle(name, { create: true });
+      const destination = await handle.createWritable({ keepExistingData: false });
+      try {
+        const stream = engine.exportVideo(source, {
+          format: "webm", codec: "vp9", width, height, frameRate: 24, smartRender: false,
+        }, destination, { encoderPreference: "prefer-software" });
+        let output;
+        do { output = await stream.next(); } while (!output.done);
+        if (!output.value?.success) throw new Error(JSON.stringify(output.value?.error ?? "Native export failed"));
+        // The engine finalizes and closes the writable on a successful export.
+        const file = await handle.getFile();
+        if (!file.size || file.size > 32 * 1024 * 1024) throw new Error("Unexpected native fixture file size.");
+        return [...new Uint8Array(await file.arrayBuffer())];
+      } finally {
+        await destination.abort().catch(() => {});
+        await root.removeEntry(name).catch(() => {});
+      }
     }, { width, height });
     const nativeFile = join(dir, "native.webm");
     writeFileSync(nativeFile, Buffer.from(bytes));

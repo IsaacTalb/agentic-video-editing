@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastTestedCommit": "d22385bb9fc5768c1bef558da4c625804be511ac",
+  "lastTestedCommit": "88d6dbc59cb1765e4df993dd9738bd336f008ac9",
   "currentPhase": "00",
   "windowsVerified": false,
   "liveProvidersVerified": [],
@@ -18,12 +18,13 @@
         "Limited clip/audio FFmpeg proof: full decode of 3.000 s, 72 frames at 24 fps. Not an OpenReel export.",
         "Portrait test fixture passed full FFmpeg decode, expected cuts and cue placement; native WebM is a separate acceptance job.",
         "Hosted clean pinned build passed. First browser run timed out on a readiness selector that assumed an empty timeline had a presented frame; locator now accepts the pinned editor's Program preview label.",
-        "Second hosted run opened the warm editor and exposed a fresh-context session failure. Same-origin editor bootstrap fixed; expired-session, foreign-origin, and CSRF API checks passed."
+        "Second hosted run opened the warm editor and exposed a fresh-context session failure. Same-origin editor bootstrap fixed; expired-session, foreign-origin, and CSRF API checks passed.",
+        "Hosted Chromium imported two clips and a WAV, trimmed/moved them, rejected a stale save, restarted, and reopened the native portrait timeline with all three originals. Native export still needs the writable-destination rerun."
       ],
       "pendingChecks": [
         "Verify real native import/trim/save/reopen and playable export on the pinned editor"
       ],
-      "nextAction": "Rerun native portrait import, save, restart, and decoded export with the editor session bootstrap."
+      "nextAction": "Verify that the real browser-managed export file decodes with the expected frames and sound cue."
     },
     {
       "id": "01",

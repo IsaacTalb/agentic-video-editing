@@ -114,3 +114,12 @@ same-origin local session before opening, including after a service restart.
 API regression tests confirm that an expired session is renewed, a foreign
 origin is still rejected, and writes still require the new CSRF token. The
 full native browser acceptance is rerun separately.
+
+The fresh-session fix then passed the full portrait import, trim/move, stale
+tab, save, service restart and reopen checks with three linked originals
+([hosted run](https://github.com/IsaacTalb/agentic-video-editing/actions/runs/50730093816)).
+Export exposed a separate test harness mismatch: the pinned encoder writes
+to a file and returns status and render statistics, not a Blob. The automated
+test now gives it a real origin-private browser file and reads the closed file
+back for FFmpeg decode and picture/audio assertions. It does not change the
+interactive save picker or the FFmpeg fallback's non-passing status.
