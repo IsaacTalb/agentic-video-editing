@@ -106,3 +106,11 @@ preview” until it presents a frame. The readiness assertion now accepts the
 real empty monitor and verifies media controls before proceeding. A new
 browser run must pass import, saving, reopening and decoded export before
 these are marked verified.
+
+The next hosted run opened the initial editor and stopped in the second,
+fresh browser context before import. A direct editor link did not establish a
+Studio session before reading the project. The bridge now refreshes its
+same-origin local session before opening, including after a service restart.
+API regression tests confirm that an expired session is renewed, a foreign
+origin is still rejected, and writes still require the new CSRF token. The
+full native browser acceptance is rerun separately.

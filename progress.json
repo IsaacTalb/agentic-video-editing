@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastTestedCommit": "45924d8792f79531fae67eff4e711006a63a1537",
+  "lastTestedCommit": "d22385bb9fc5768c1bef558da4c625804be511ac",
   "currentPhase": "00",
   "windowsVerified": false,
   "liveProvidersVerified": [],
@@ -17,12 +17,13 @@
         "Verified exact upstream MIT pin, pnpm lock, and generated three AssemblyScript modules; native round trip pending.",
         "Limited clip/audio FFmpeg proof: full decode of 3.000 s, 72 frames at 24 fps. Not an OpenReel export.",
         "Portrait test fixture passed full FFmpeg decode, expected cuts and cue placement; native WebM is a separate acceptance job.",
-        "Hosted clean pinned build passed. First browser run timed out on a readiness selector that assumed an empty timeline had a presented frame; locator now accepts the pinned editor's Program preview label."
+        "Hosted clean pinned build passed. First browser run timed out on a readiness selector that assumed an empty timeline had a presented frame; locator now accepts the pinned editor's Program preview label.",
+        "Second hosted run opened the warm editor and exposed a fresh-context session failure. Same-origin editor bootstrap fixed; expired-session, foreign-origin, and CSRF API checks passed."
       ],
       "pendingChecks": [
         "Verify real native import/trim/save/reopen and playable export on the pinned editor"
       ],
-      "nextAction": "Rerun the native portrait workflow from the corrected initial monitor gate."
+      "nextAction": "Rerun native portrait import, save, restart, and decoded export with the editor session bootstrap."
     },
     {
       "id": "01",

@@ -30,6 +30,15 @@ function parseProject(value: unknown, id: string): StudioProject {
   return v;
 }
 
+async function studioSession(): Promise<string> {
+  const response = await fetch("/api/session", { cache: "no-store", credentials: "same-origin" });
+  if (!response.ok) throw new Error("Cannot establish the local Studio session.");
+  const session: unknown = await response.json();
+  const csrf = (session as { csrf?: unknown } | null)?.csrf;
+  if (typeof csrf !== "string" || !csrf) throw new Error("Invalid local Studio session.");
+  return csrf;
+}
+
 function storySettings({ format, fps }: StudioProject["episode"]) {
   const [width, height] = format === "16:9" ? [1920, 1080] : format === "1:1" ? [1080, 1080] : [1080, 1920];
   return { width, height, frameRate: fps };
@@ -68,8 +77,12 @@ function StudioProjectEditor({ id, children }: { id: string; children: ReactNode
     setBusy(true);
     setStatus("Opening Studio project…");
     try {
-      const response = await fetch(url, { cache: "no-store" });
-      if (!response.ok) throw new Error("This Studio project could not be opened.");
+      // A bookmarked editor can be opened before Studio itself, including
+      // after a server restart invalidates the previous in-memory session.
+      await studioSession();
+      const response = await fetch(url, { cache: "no-store", credentials: "same-origin" });
+      if (response.status === 404) throw new Error("This Studio project was not found.");
+      if (!response.ok) throw new Error(`This Studio project could not be opened (HTTP ${response.status}).`);
       const info = parseProject(await response.json(), id);
       if (info.archived) throw new Error("Restore this project in Studio before editing.");
       await loadEngineModules();
@@ -134,11 +147,7 @@ function StudioProjectEditor({ id, children }: { id: string; children: ReactNode
       if (pkg.size > MAX_PACKAGE_BYTES) {
         throw new Error("This package exceeds 256 MiB. Use the OpenReel backup dialog to save it locally.");
       }
-      const response = await fetch("/api/session", { cache: "no-store" });
-      if (!response.ok) throw new Error("Cannot establish the local Studio session.");
-      const session: unknown = await response.json();
-      const csrf = (session as { csrf?: unknown } | null)?.csrf;
-      if (typeof csrf !== "string" || !csrf) throw new Error("Invalid local Studio session.");
+      const csrf = await studioSession();
       if (useProjectStore.getState().project.id !== expectedEditorId.current) throw new Error("The open project changed.");
       const result = await fetch(`${url}/openreel`, {
         method: "PUT",

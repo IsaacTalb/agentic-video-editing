@@ -61,6 +61,22 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(isolated.post("/api/projects", json=EXAMPLE, headers={"Authorization": "Bearer no"}).status_code, 401)
                 self.assertEqual(isolated.post("/api/projects", json=EXAMPLE, headers={"Authorization": "Bearer " + token}).status_code, 201)
 
+    def test_editor_bookmark_refreshes_local_session_after_restart(self):
+        with self.client() as client:
+            created = client.post("/api/projects", json=EXAMPLE, headers=self.session(client))
+            self.assertEqual(created.status_code, 201)
+            url = "/api/projects/" + created.json()["id"]
+            previous = client.cookies.get("studio_session")
+        with self.client() as reopened:
+            reopened.cookies.set("studio_session", previous, domain="127.0.0.1", path="/")
+            self.assertEqual(reopened.get(url).status_code, 401)
+            self.assertEqual(reopened.get("/api/session", headers={"Origin": "https://foreign.test"}).status_code, 403)
+            headers = self.session(reopened)
+            self.assertNotEqual(reopened.cookies.get("studio_session"), previous)
+            self.assertEqual(reopened.get(url).json()["revision"], 1)
+            self.assertEqual(reopened.patch(url, json={"episode": EXAMPLE, "revision": 1}, headers={"Origin": BASE}).status_code, 403)
+            self.assertEqual(reopened.patch(url, json={"episode": EXAMPLE, "revision": 1}, headers=headers).status_code, 200)
+
     def test_project_edit_restore_persists_and_fails_conflicts(self):
         altered = deepcopy(EXAMPLE)
         altered["shots"][0]["lines"][0]["text"] = "New line"
