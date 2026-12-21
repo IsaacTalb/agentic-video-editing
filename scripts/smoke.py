@@ -87,6 +87,12 @@ class LauncherSmoke(TestCase):
         self.launch("start", "--no-browser")
         self.assertEqual(all_projects, self.cli("projects", "list"))
         self.assertEqual(self.cli("jobs", "show", "--id", job_id)["state"], "succeeded")
+        self.launch("stop")
+        self.assertFalse(marker.exists())
+        # On Windows this throws sharing violation if stop returned at socket
+        # shutdown instead of after the server released its open log handle.
+        log = Path(self.temp.name) / "logs" / f"studio-{self.port}.log"
+        log.unlink()
 
 
 if __name__ == "__main__":

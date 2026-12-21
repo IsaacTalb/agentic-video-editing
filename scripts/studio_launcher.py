@@ -16,7 +16,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -93,6 +93,10 @@ def free(port: int) -> bool:
         return False
 
 
+class InstallationBusy(RuntimeError):
+    pass
+
+
 @contextmanager
 def installation_lock():
     path = data_root() / "locks" / "server.lock"
@@ -111,9 +115,39 @@ def installation_lock():
                 import fcntl
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
-            raise RuntimeError("A studio server already owns this data directory.") from exc
+            raise InstallationBusy("A studio server already owns this data directory.") from exc
         yield
         # The OS releases the file lock when the handle closes, including after a crash.
+
+
+def installation_released() -> bool:
+    try:
+        with installation_lock():
+            return True
+    except InstallationBusy:
+        return False
+
+
+def log_path(port: int) -> Path:
+    return data_root() / "logs" / f"studio-{port}.log"
+
+
+def serve(port: int, detached_log: bool):
+    # The child owns the log, and closes it (including flush) before releasing the
+    # installation lock. Do not inherit a parent-opened handle on Windows.
+    with installation_lock():
+        if not detached_log:
+            asyncio.run(serve_async(port))
+            return
+        log = log_path(port)
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8", errors="backslashreplace", buffering=1) as stream, redirect_stdout(stream), redirect_stderr(stream):
+            try:
+                asyncio.run(serve_async(port))
+            except Exception:
+                import traceback
+                traceback.print_exc(file=stream)
+                raise
 
 
 async def serve_async(port: int):
@@ -164,17 +198,14 @@ def start(port: int, browser: bool):
             raise RuntimeError(f"Port {port} is busy. Choose another port using STUDIO_PORT (not 18789).")
         run = runtime(port)
         run.mkdir(parents=True, exist_ok=True)
-        logs = data_root() / "logs"
-        logs.mkdir(parents=True, exist_ok=True)
-        log = logs / f"studio-{port}.log"
+        log = log_path(port)
         env = {**os.environ, "STUDIO_PORT": str(port), "STUDIO_DATA_ROOT": str(data_root())}
-        with log.open("ab") as stream:
-            child = subprocess.Popen(
-                [sys.executable, "-m", "scripts.studio_launcher", "serve", "--port", str(port)],
-                cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
-                **({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
-                   if os.name == "nt" else {"start_new_session": True}),
-            )
+        child = subprocess.Popen(
+            [sys.executable, "-m", "scripts.studio_launcher", "serve", "--port", str(port), "--detached-log"],
+            cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            **({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
+               if os.name == "nt" else {"start_new_session": True}),
+        )
         deadline = time.monotonic() + 65
         while time.monotonic() < deadline:
             if health(port) and read_marker(port):
@@ -191,19 +222,26 @@ def start(port: int, browser: bool):
 
 def stop(port: int):
     current = read_marker(port)
-    if not health(port):
+    reachable = health(port)
+    if not current:
+        if reachable:
+            raise RuntimeError("This port isn't owned by this launcher's data directory; no process was stopped.")
         print("No running studio found. No process was stopped.")
         return
-    if not current:
-        raise RuntimeError("This port isn't owned by this launcher's data directory; no process was stopped.")
-    # PID is for human diagnosis only. No OS process receives a signal.
+    if not reachable and installation_released():
+        print("No running studio found. No process was stopped.")
+        return
+    # The nonce selects an owned server, not an OS process. Never force-kill.
     atomic_text(runtime(port) / ("stop-" + current["nonce"]), "")
     deadline = time.monotonic() + 23
     while time.monotonic() < deadline:
-        if read_marker(port).get("nonce") != current["nonce"] or not health(port):
+        owner = read_marker(port).get("nonce")
+        if owner and owner != current["nonce"]:
+            raise RuntimeError("A new studio instance started while stopping; it was left running.")
+        if owner is None and installation_released():
             print("Studio stopped.")
             return
-        time.sleep(0.25)
+        time.sleep(0.15)
     raise RuntimeError("Studio is still stopping. Check the logs; automatic force-kill is disabled.")
 
 
@@ -309,7 +347,7 @@ def update(port: int):
         raise RuntimeError("The checkout has local changes. Commit or save them before updating.")
     git_text("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
     previous = git_text("rev-parse", "HEAD")
-    if health(port):
+    if read_marker(port) or health(port):
         stop(port)
     recovery = backup()
     print(f"Recovery snapshot: {recovery}; previous code revision: {previous}")
@@ -324,13 +362,13 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=os.getenv("STUDIO_PORT", "18790"))
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--detached-log", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535 or args.port == 18789:
         parser.error("Choose an unprivileged port (1024–65535) other than OpenClaw port 18789.")
     try:
         if args.action == "serve":
-            with installation_lock():
-                asyncio.run(serve_async(args.port))
+            serve(args.port, args.detached_log)
         elif args.action == "start":
             start(args.port, not args.no_browser)
         elif args.action == "stop":
