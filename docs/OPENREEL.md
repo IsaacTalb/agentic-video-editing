@@ -71,9 +71,17 @@ original clips and one WAV, imports them through the native media picker, edits
 through real OpenReel project actions, saves through the browser UI, verifies a
 stale tab cannot overwrite the revision, restarts the server and reopens in a fresh
 browser profile, compares timeline offsets and linked media, and attempts native
-export. Host browser and codec availability vary. A limited three-second FFmpeg
+export. Run with `--portrait` to exercise 9:16. The test checks decoded
+frames on both sides of the cut and audio in the cue window, not just the
+presence of streams. Host browser and codec availability vary. A limited three-second FFmpeg
 fallback checks only the fixture cuts and audio and does not pass the native
 export gate. The normal build excludes the upstream test hooks.
+
+To check only the portrait fixture and its FFmpeg assertions without
+installing OpenReel, run `node tests/openreel-roundtrip.mjs --portrait --verify-fixture`.
+It reports `nativeExport: not tested`. The separate Native OpenReel acceptance
+workflow builds the pinned test bundle and runs the real browser check on Linux.
+A core Studio CI pass does not substitute for that workflow.
 
 ### First checkpoint evidence
 

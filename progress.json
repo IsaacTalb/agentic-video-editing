@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastTestedCommit": "2e16f78c1b0e0513ed7d2e21b7cc2c8af089aadb",
+  "lastTestedCommit": "45924d8792f79531fae67eff4e711006a63a1537",
   "currentPhase": "00",
   "windowsVerified": false,
   "liveProvidersVerified": [],
@@ -15,12 +15,13 @@
       "state": "active",
       "evidence": [
         "Verified exact upstream MIT pin, pnpm lock, and generated three AssemblyScript modules; native round trip pending.",
-        "Limited clip/audio FFmpeg proof: full decode of 3.000 s, 72 frames at 24 fps. Not an OpenReel export."
+        "Limited clip/audio FFmpeg proof: full decode of 3.000 s, 72 frames at 24 fps. Not an OpenReel export.",
+        "Portrait test fixture passed full FFmpeg decode, expected cuts and cue placement; native WebM is a separate acceptance job."
       ],
       "pendingChecks": [
         "Verify real native import/trim/save/reopen and playable export on the pinned editor"
       ],
-      "nextAction": "Finish the pinned editor web build, then run native browser smoke and codec export check"
+      "nextAction": "Run the separate native portrait workflow; inspect which actual stage fails before changing the editor."
     },
     {
       "id": "01",
@@ -147,7 +148,8 @@
         "Native package conflict and persistence tested through API, independent of browser editor."
       ],
       "pendingChecks": [
-        "Complete revision-bound editor bridge, clip mappings and native-effects proof"
+        "Complete revision-bound editor bridge, clip mappings and native-effects proof",
+        "Verify native save/restart/export separately; portrait FFmpeg fixture alone does not qualify."
       ],
       "nextAction": "Complete revision-bound editor bridge, clip mappings and native-effects proof"
     },

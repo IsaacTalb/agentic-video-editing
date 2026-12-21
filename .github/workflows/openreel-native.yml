@@ -1,0 +1,42 @@
+name: Native OpenReel acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'integrations/openreel/**'
+      - 'packages/openreel-bridge/**'
+      - 'tests/openreel-roundtrip.mjs'
+      - '.github/workflows/openreel-native.yml'
+permissions:
+  contents: read
+jobs:
+  native-portrait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: "1"
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install locked Studio dependencies
+        run: |
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python -m scripts.studio_launcher setup
+      - name: Build the pinned native test bundle
+        run: python integrations/openreel/build.py --e2e
+      - name: Verify portrait native edit, reopen, and decoded export
+        run: |
+          chromium="$(command -v google-chrome || command -v chromium || true)"
+          if [ -n "$chromium" ]; then
+            export CHROMIUM_EXECUTABLE="$chromium"
+          else
+            node .build/openreel-upstream/apps/web/node_modules/@playwright/test/cli.js install --with-deps chromium
+          fi
+          node tests/openreel-roundtrip.mjs --portrait

@@ -8,15 +8,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const require = createRequire(join(root, ".build/openreel-upstream/apps/web/package.json"));
-const { chromium, expect } = require("@playwright/test");
 const base = new URL("http://127.0.0.1:18792");
 const dir = process.env.OPENREEL_TEST_OUTPUT || mkdtempSync(join(tmpdir(), "studio-openreel-"));
 mkdirSync(dir, { recursive: true });
 const data = mkdtempSync(join(tmpdir(), "studio-openreel-data-"));
 const testBuild = join(root, ".build/openreel-e2e");
-const marker = JSON.parse(readFileSync(join(testBuild, "studio-build.json"), "utf8"));
-assert.equal(marker.e2e, true);
 const python = process.env.OPENREEL_TEST_PYTHON || join(
   root, ".venv", process.platform === "win32" ? "Scripts" : "bin",
   process.platform === "win32" ? "python.exe" : "python",
@@ -53,28 +49,74 @@ async function startStudio() {
   throw new Error("Disposable Studio health timed out.");
 }
 const ffmpeg = process.env.FFMPEG || "ffmpeg";
+const portrait = process.argv.includes("--portrait");
+const width = portrait ? 180 : 320;
+const height = portrait ? 320 : 180;
+function sampledColor(file, time) {
+  return execFileSync(ffmpeg, ["-v", "error", "-ss", String(time), "-i", file,
+    "-map", "0:v:0", "-frames:v", "1", "-vf", "scale=1:1", "-pix_fmt", "rgb24",
+    "-c:v", "rawvideo", "-threads", "1", "-f", "rawvideo", "-"]);
+}
+function sampledPeak(file, time) {
+  const pcm = execFileSync(ffmpeg, ["-v", "error", "-ss", String(time), "-i", file,
+    "-map", "0:a:0", "-t", "0.1", "-ac", "1", "-ar", "48000", "-f", "s16le", "-"]);
+  assert.ok(pcm.length >= 9000, `missing audio near ${time}s`);
+  let peak = 0;
+  for (let pos = 0; pos + 1 < pcm.length; pos += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(pos)));
+  return peak;
+}
 const check = (file) => {
   const report = JSON.parse(execFileSync(process.env.FFPROBE || "ffprobe", [
     "-v", "error", "-show_streams", "-show_format", "-of", "json", file,
   ], { encoding: "utf8" }));
   assert.ok(Math.abs(Number(report.format.duration) - 3) < .12);
-  assert.ok(report.streams.some(s => s.codec_type === "video"));
+  const video = report.streams.find(s => s.codec_type === "video");
+  assert.ok(video);
+  assert.deepEqual([video.width, video.height], [width, height]);
+  assert.equal(video.r_frame_rate, "24/1");
   assert.ok(report.streams.some(s => s.codec_type === "audio"));
   execFileSync(ffmpeg, ["-v", "error", "-xerror", "-i", file, "-f", "null", "-"]);
+  const [r1, , b1] = sampledColor(file, 1.25);
+  const [r2, , b2] = sampledColor(file, 1.65);
+  assert.ok(r1 > 150 && b1 < 70 && b2 > 150 && r2 < 70,
+    `decoded frames do not show the intended red/blue cut: ${[r1, b1, r2, b2]}`);
+  assert.ok(sampledPeak(file, 1.60) > 1000, "missing cue after the 1.5s cut");
+  assert.ok(sampledPeak(file, .80) < 250 && sampledPeak(file, 2.40) < 250, "cue leaked outside the cut");
   return report;
 };
 const renderClip = (file, color) => execFileSync(ffmpeg, ["-v", "error", "-y",
-  "-f", "lavfi", "-i", `color=${color}:size=320x180:rate=24:duration=2`,
+  "-f", "lavfi", "-i", `color=${color}:size=${width}x${height}:rate=24:duration=2`,
   "-c:v", "libvpx", "-threads", "1", "-deadline", "realtime", file,
 ]);
 const red = join(dir, "red.webm"), blue = join(dir, "blue.webm"), cue = join(dir, "cue.wav");
 renderClip(red, "red");
 renderClip(blue, "blue");
-execFileSync(ffmpeg, ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=3", "-c:a", "pcm_s16le", cue]);
+execFileSync(ffmpeg, ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.25", "-af", "adelay=1500,apad=whole_dur=3", "-c:a", "pcm_s16le", cue]);
 const fixture = JSON.parse(readFileSync(join(root, "examples/space.json"), "utf8"));
 fixture.title = "Disposable Native Editor Round-trip";
-fixture.format = "16:9";
+fixture.format = portrait ? "9:16" : "16:9";
 fixture.fps = 24;
+
+function limitedProof() {
+  const proof = join(dir, "limited-ffmpeg-proof.mp4");
+  execFileSync(ffmpeg, ["-v", "error", "-y", "-i", red, "-i", blue, "-i", cue,
+    "-filter_complex", "[0:v]trim=duration=1.5,setpts=PTS-STARTPTS[a];[1:v]trim=duration=1.5,setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1:a=0[out]",
+    "-map", "[out]", "-map", "2:a", "-t", "3", "-c:v", "libx264", "-threads", "1",
+    "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-movflags", "+faststart", proof,
+  ]);
+  return { proof, report: check(proof) };
+}
+
+if (process.argv.includes("--verify-fixture")) {
+  const { proof, report } = limitedProof();
+  console.log(JSON.stringify({ fixtureOnly: true, nativeExport: "not tested", layout: fixture.format,
+    duration: report.format.duration, file: proof }));
+  process.exit(0);
+}
+const marker = JSON.parse(readFileSync(join(testBuild, "studio-build.json"), "utf8"));
+assert.equal(marker.e2e, true);
+const require = createRequire(join(root, ".build/openreel-upstream/apps/web/package.json"));
+const { chromium, expect } = require("@playwright/test");
 
 const processApp = await chromium.launch({
   executablePath: process.env.CHROMIUM_EXECUTABLE || undefined,
@@ -170,20 +212,20 @@ try {
   assert.ok(restored.media.every(n => n > 0));
   assert.equal(restored.duration, 3);
   await reopened.screenshot({ path: join(dir, "openreel-roundtrip.png") });
-  console.log(JSON.stringify({ roundTrip: "native package survives a fresh browser context", clips: restored.clips.length, linkedAssets: restored.media.length }));
+  console.log(JSON.stringify({ roundTrip: "native package survives a fresh browser context", layout: fixture.format, clips: restored.clips.length, linkedAssets: restored.media.length }));
   let nativeFailed;
   try {
-    const bytes = await reopened.evaluate(async () => {
+    const bytes = await reopened.evaluate(async ({ width, height }) => {
       const hook = window.__openreelE2E;
       const engine = hook.audio.getExportEngine();
       await engine.initialize();
       const source = hook.project.getState().getFullProject();
-      const stream = engine.exportVideo(source, { format: "webm", codec: "vp9", width: 320, height: 180, frameRate: 24, smartRender: false });
+      const stream = engine.exportVideo(source, { format: "webm", codec: "vp9", width, height, frameRate: 24, smartRender: false });
       let output;
       do { output = await stream.next(); } while (!output.done);
       if (!output.value?.blob || !output.value?.success) throw new Error(JSON.stringify(output.value?.error));
       return [...new Uint8Array(await output.value.blob.arrayBuffer())];
-    });
+    }, { width, height });
     const nativeFile = join(dir, "native.webm");
     writeFileSync(nativeFile, Buffer.from(bytes));
     const report = check(nativeFile);
@@ -194,13 +236,7 @@ try {
   if (nativeFailed) {
     // Proof only for the two known unmodified colour sources and one WAV.
     // This is deliberately NOT a general translator for edited OpenReel timelines.
-    const proof = join(dir, "limited-ffmpeg-proof.mp4");
-    execFileSync(ffmpeg, ["-v", "error", "-y", "-i", red, "-i", blue, "-i", cue,
-      "-filter_complex", "[0:v]trim=duration=1.5,setpts=PTS-STARTPTS[a];[1:v]trim=duration=1.5,setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1:a=0[out]",
-      "-map", "[out]", "-map", "2:a", "-t", "3", "-c:v", "libx264", "-threads", "1",
-      "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-movflags", "+faststart", proof,
-    ]);
-    const report = check(proof);
+    const { proof, report } = limitedProof();
     console.log(JSON.stringify({ nativeExport: "pending", reason: String(nativeFailed), limitedFfmpegProof: proof, duration: report.format.duration }));
     process.exitCode = 2;
   }
