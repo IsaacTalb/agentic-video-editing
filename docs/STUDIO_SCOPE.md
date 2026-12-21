@@ -52,7 +52,7 @@ distinguish delivered slices from full acceptance.
 | Media / 3D Studio | Local imports and metadata; Sculta CLI plus browser GLB preview and fixed VP8 turntable clip | Browser authoring, reusable actor performances, source/version management |
 | Voices | Cast slots, separate budgeted Gemini CLI takes and local WAV | Browser audition/selection and timeline binding, owner-authorized live verification |
 | Sound | Scoped library, role filters, audition and local transition presets | Native cue placement, nondestructive full mix, license evidence, Openverse and Earshot |
-| Editor | Pinned local OpenReel and its revision-bound native package | Supported agent edits and the real save/restart/export acceptance result |
+| Editor | Pinned local OpenReel, revision-bound native package, and Linux Chromium portrait save/restart/export proof | Broader agent edits, native effect coverage and on-device Windows verification |
 | Subtitles | Manual text/frame edits, UTF-8 SRT/VTT and stock soft track | Real Faster-Whisper model, reviewed alignment and styling/burn-in |
 | Renders / Settings | Offline queue, export, decoder QA, local capabilities | Rich resource controls, full delivery bundle and physical Windows/GPU verification |
 

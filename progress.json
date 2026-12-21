@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "lastTestedCommit": "88d6dbc59cb1765e4df993dd9738bd336f008ac9",
-  "currentPhase": "00",
+  "lastTestedCommit": "eb861f7a99eba49a18e509491fb31f51c6556d20",
+  "currentPhase": "01",
   "windowsVerified": false,
   "liveProvidersVerified": [],
   "knownLimitations": [
@@ -12,19 +12,18 @@
   "phases": [
     {
       "id": "00",
-      "state": "active",
+      "state": "verified",
       "evidence": [
         "Verified exact upstream MIT pin, pnpm lock, and generated three AssemblyScript modules; native round trip pending.",
         "Limited clip/audio FFmpeg proof: full decode of 3.000 s, 72 frames at 24 fps. Not an OpenReel export.",
         "Portrait test fixture passed full FFmpeg decode, expected cuts and cue placement; native WebM is a separate acceptance job.",
         "Hosted clean pinned build passed. First browser run timed out on a readiness selector that assumed an empty timeline had a presented frame; locator now accepts the pinned editor's Program preview label.",
         "Second hosted run opened the warm editor and exposed a fresh-context session failure. Same-origin editor bootstrap fixed; expired-session, foreign-origin, and CSRF API checks passed.",
-        "Hosted Chromium imported two clips and a WAV, trimmed/moved them, rejected a stale save, restarted, and reopened the native portrait timeline with all three originals. Native export still needs the writable-destination rerun."
+        "Hosted Chromium imported two clips and a WAV, trimmed/moved them, rejected a stale save, restarted, and reopened the native portrait timeline with all three originals. Native export still needs the writable-destination rerun.",
+        "GitHub run 50731088433 passed the native Chromium portrait round trip and exported a fully decoded 3.020 s WebM, with the expected cut and cue. Core Windows and Ubuntu run 50731088591 also passed."
       ],
-      "pendingChecks": [
-        "Verify real native import/trim/save/reopen and playable export on the pinned editor"
-      ],
-      "nextAction": "Verify that the real browser-managed export file decodes with the expected frames and sound cue."
+      "pendingChecks": [],
+      "nextAction": "Use the fixture as a regression gate. Test Isaac's physical Windows setup separately."
     },
     {
       "id": "01",
@@ -150,11 +149,11 @@
       "id": "11",
       "state": "active",
       "evidence": [
-        "Native package conflict and persistence tested through API, independent of browser editor."
+        "Native package conflict and persistence tested through API, independent of browser editor.",
+        "Linux Chromium native portrait fixture passed export and decoded cut/cue verification in 50731088433."
       ],
       "pendingChecks": [
-        "Complete revision-bound editor bridge, clip mappings and native-effects proof",
-        "Verify native save/restart/export separately; portrait FFmpeg fixture alone does not qualify."
+        "Complete revision-bound editor bridge, clip mappings and native-effects proof"
       ],
       "nextAction": "Complete revision-bound editor bridge, clip mappings and native-effects proof"
     },

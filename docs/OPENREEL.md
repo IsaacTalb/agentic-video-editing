@@ -123,3 +123,14 @@ to a file and returns status and render statistics, not a Blob. The automated
 test now gives it a real origin-private browser file and reads the closed file
 back for FFmpeg decode and picture/audio assertions. It does not change the
 interactive save picker or the FFmpeg fallback's non-passing status.
+
+### Verified native portrait fixture
+
+[Run 50731088433](https://github.com/IsaacTalb/agentic-video-editing/actions/runs/50731088433)
+passed on hosted Linux Chromium. It reopened the edited portrait timeline
+with all three originals after restart, wrote a native 3.020-second WebM,
+and passed full decode, 9:16 resolution, 24 fps, sampled cut colors, and
+the audio cue window. This proves the native browser fixture, not all
+formats/effects, the laptop GPU, or the interactive file picker itself.
+[Core Windows and Ubuntu checks](https://github.com/IsaacTalb/agentic-video-editing/actions/runs/50731088591)
+passed on the same source commit.

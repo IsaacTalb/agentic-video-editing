@@ -4,7 +4,7 @@ The offline Studio works. Full v1 acceptance is still in progress. The productio
 
 | Phase | Delivered in this milestone | What remains |
 | --- | --- | --- |
-| 00 | Pinned real OpenReel source, WASM and revision-bound bridge | Native browser round-trip and export evidence is separate; see below |
+| 00 | Pinned real OpenReel source, WASM and revision-bound bridge | Verified native portrait round-trip and WebM export on Linux Chromium; laptop and other codecs are separate |
 | 01 | Loopback launcher, Windows entry points, dependency pins, read-only doctor, safe update | Physical Windows laptop and GPU acceptance |
 | 02 | SQLite projects, immutable revisions, optimistic edits, archive/duplicate/restore, persistent jobs and scoped portable snapshots | Browser snapshot picker, whole-install history and full managed data migration |
 | 03 | Studio workspace with project/task state, script, storyboard, cast, Media/Sound, editor entry, caption and render review | See browser evidence below |
@@ -27,7 +27,7 @@ See [Render checks](RENDER.md), [API](API.md), [OpenReel](OPENREEL.md), [Windows
 
 The draft uses original procedural art and synthetic timing audio, not a speech provider or a full rigged 3D performance. The FFmpeg draft renderer does not silently reproduce native timeline effects. If the requested output depends on native edits, use the native editor export and verify it independently.
 
-Run the offline demo before enabling an adapter. Next: finish the pinned editor web build and verify the native round trip; then bring up the pinned checkout on Windows and run the same independent smoke tests. Do not enter any live API key into chat.
+Run the offline demo before enabling an adapter. The pinned editor's native portrait fixture now passes on hosted Linux Chromium. Next: bring up the pinned checkout on the physical Windows laptop and run the independent smoke tests. Do not enter any live API key into chat.
 
 ### Offline milestone checks
 
@@ -68,3 +68,5 @@ The repository includes a workspace-scoped OpenClaw skill, independent social-vi
 
 - Change text and frame ranges without rewriting the script. A saved override survives restart, is included in a portable revision, and exports as UTF-8 SRT/VTT and a soft track in subsequent stock renders. A conflicting revision or changed dialogue timing is flagged. Captions for a native timeline remain in OpenReel.
 - Chromium verified bilingual text and timing save/reload, SRT download, and 390/1366 px layouts. The offline CLI saved an override and reopened it after restart. An independently rendered portrait MP4 decoded the same bilingual cue. No live Whisper model or word-level alignment was tested.
+
+The [hosted native portrait fixture](https://github.com/IsaacTalb/agentic-video-editing/actions/runs/50731088433) exported a playable 3.020-second WebM after restart. Full decode, cut colors, and the audio cue window passed. [Core Windows and Ubuntu](https://github.com/IsaacTalb/agentic-video-editing/actions/runs/50731088591) passed separately.
