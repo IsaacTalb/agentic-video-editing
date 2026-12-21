@@ -2,24 +2,25 @@
 import asyncio
 from contextlib import asynccontextmanager
 from hashlib import sha256
-import json
 import mimetypes
 from pathlib import Path, PurePosixPath
 import secrets
 import shutil
-import struct
 import time
 from uuid import uuid4
 
-from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi import FastAPI, File, Form, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 
 from apps.worker.queue import Queue
 from . import settings
 from .contract import Archive, Duplicate, Edit, Episode, JobRequest, MEDIA_EXTENSIONS, Restore
+from .file_formats import media_signature, validate_native
 from .local_planner import router as planner_router
+from .portable import MAX_ARCHIVE, read_snapshot, scratch, write_snapshot
 from .store import OUTPUT_TYPES, Problem, Store, content_dir, fingerprint
 
 MAX_UPLOAD = 256 * 1024 * 1024
@@ -52,45 +53,6 @@ def render_ready():
         return bool(callable(render_episode) and shutil.which("ffmpeg") and shutil.which("ffprobe"))
     except ImportError:
         return False
-
-
-def media_signature(head: bytes, ext: str, total: int):
-    if ext == ".glb":
-        if len(head) < 20 or head[:4] != b"glTF":
-            return False
-        version, declared, length, kind = struct.unpack_from("<IIII", head, 4)
-        if version != 2 or declared != total or kind != 0x4E4F534A or length > len(head) - 20:
-            return False
-        try:
-            data = json.loads(head[20:20 + length])
-            return (isinstance(data, dict) and all(
-                isinstance(entry, dict) and ("uri" not in entry or (
-                    isinstance(entry["uri"], str) and entry["uri"].startswith("data:")
-                ))
-                for key in ("images", "buffers")
-                for entry in data.get(key, [])
-            ) and not data.get("extensionsRequired"))
-        except (ValueError, TypeError, RecursionError):
-            return False
-    if ext in {".vtt", ".srt"}:
-        try:
-            decoded = head[: min(total, 65536)].decode("utf-8-sig", errors="ignore")
-            return ("-->" in decoded or decoded.startswith("WEBVTT")) and "\x00" not in decoded
-        except UnicodeError:
-            return False
-    return {
-        ".webm": head.startswith(bytes.fromhex("1a45dfa3")),
-        ".mp4": head[4:8] == b"ftyp",
-        ".mov": head[4:8] in {b"ftyp", b"moov", b"wide", b"mdat"},
-        ".wav": head[:4] in {b"RIFF", b"RF64"} and head[8:12] == b"WAVE",
-        ".mp3": head.startswith(b"ID3") or (len(head) > 1 and head[0] == 255 and head[1] & 0xE0 == 0xE0),
-        ".ogg": head.startswith(b"OggS"),
-        ".flac": head.startswith(b"fLaC"),
-        ".png": head.startswith(bytes.fromhex("89504e470d0a1a0a")),
-        ".jpg": head.startswith(bytes.fromhex("ffd8ff")),
-        ".jpeg": head.startswith(bytes.fromhex("ffd8ff")),
-        ".webp": head.startswith(b"RIFF") and head[8:12] == b"WEBP",
-    }.get(ext, False)
 
 
 def error_response(code, detail, data=None):
@@ -155,7 +117,14 @@ async def protect(request, call_next):
             )):
                 return error_response(403, "Browser write requires matching origin and CSRF token.")
             # Clients must declare size. Enforce at most 1 MiB except for streamable multipart media.
-            limit = MAX_UPLOAD + 65536 if path == "/api/media" else MAX_UPLOAD if path.endswith("/openreel") else MAX_JSON
+            if path == "/api/projects/import":
+                limit = MAX_ARCHIVE
+            elif path == "/api/media":
+                limit = MAX_UPLOAD + 65536
+            elif path.endswith("/openreel"):
+                limit = MAX_UPLOAD
+            else:
+                limit = MAX_JSON
             declared = request.headers.get("content-length", "")
             if not declared or not declared.isascii() or not declared.isdigit() or len(declared) > 12:
                 return error_response(411, "A valid Content-Length is required.")
@@ -201,7 +170,7 @@ def capabilities():
         "editor": (settings.editor_root() / "index.html").is_file(),
         "nativePackageSaveAvailable": (settings.editor_root() / "index.html").is_file(),
         "liveProviders": [],
-        "features": ["projects", "revisions", "offline-demo", "immutable-media", "queue"],
+        "features": ["projects", "revisions", "offline-demo", "immutable-media", "queue", "portable-snapshot-v1"],
         "renderScope": "Supported offline templates; native OpenReel edits are not eligible for automated export.",
     }
 
@@ -223,6 +192,39 @@ def projects(request: Request):
 @app.post("/api/projects", status_code=201)
 def create_project(request: Request, episode: Episode):
     return store(request).create(episode.model_dump())
+
+
+@app.post("/api/projects/import", status_code=201)
+async def import_project_snapshot(request: Request):
+    if request.headers.get("content-type") != "application/zip":
+        raise Problem(415, "Send a Studio project snapshot as application/zip.")
+    workspace = store(request)
+    path = content_dir(scratch(workspace), uuid4().hex + ".zip")
+    total = 0
+    try:
+        with path.open("xb") as file:
+            async for chunk in request.stream():
+                total += len(chunk)
+                if total > MAX_ARCHIVE:
+                    raise Problem(413, "Snapshot exceeds 512 MiB.")
+                file.write(chunk)
+        return await asyncio.to_thread(read_snapshot, workspace, path)
+    finally:
+        path.unlink(missing_ok=True)
+
+
+@app.get("/api/projects/{project_id}/snapshot")
+def project_snapshot(request: Request, project_id: str, revision: int = Query(ge=1),
+                     assets: str = Query(default="", max_length=2304)):
+    workspace = store(request)
+    path = content_dir(scratch(workspace), uuid4().hex + ".zip")
+    try:
+        write_snapshot(workspace, project_id, revision, assets.split(",") if assets else [], path)
+        return FileResponse(path, media_type="application/zip", filename="studio-project.zip",
+                            background=BackgroundTask(path.unlink, missing_ok=True))
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
 
 
 @app.get("/api/projects/{project_id}")
@@ -280,29 +282,16 @@ async def save_openreel(request: Request, project_id: str):
     scratch = content_dir(workspace.root, "temp")
     scratch.mkdir(exist_ok=True, mode=0o700)
     temporary = content_dir(workspace.root, "temp", uuid4().hex + ".oreel")
-    digest, size, head = sha256(), 0, bytearray()
+    digest, size = sha256(), 0
     try:
         with temporary.open("xb") as file:
             async for chunk in request.stream():
                 if size + len(chunk) > MAX_UPLOAD:
                     raise Problem(413, "Native package exceeds 256 MiB.")
-                if len(head) < 16:
-                    head.extend(chunk[:16 - len(head)])
                 size += len(chunk)
                 digest.update(chunk)
                 file.write(chunk)
-        if len(head) != 16 or head[:12] != b"OREELPACK01\n":
-            raise Problem(415, "The file is not an OpenReel package.")
-        metadata_bytes = struct.unpack_from("<I", head, 12)[0]
-        if not 2 <= metadata_bytes <= min(size - 16, 32 * 1024 * 1024):
-            raise Problem(415, "The OpenReel package metadata size is invalid.")
-        try:
-            with temporary.open("rb") as file:
-                file.seek(16)
-                if not isinstance(json.loads(file.read(metadata_bytes).decode("utf-8")), dict):
-                    raise ValueError()
-        except (UnicodeError, ValueError, RecursionError):
-            raise Problem(415, "The OpenReel package metadata is not valid UTF-8 JSON.") from None
+        validate_native(temporary, size)
         project = workspace.save_native(project_id, int(expected), temporary, digest.hexdigest())
         return JSONResponse(project, headers={"X-Studio-Revision": str(project["revision"])})
     finally:

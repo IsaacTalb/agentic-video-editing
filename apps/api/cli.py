@@ -12,7 +12,8 @@ from uuid import uuid4
 
 from . import settings
 from .contract import CATEGORIES
-from .import_scope import ImportScopeError, open_approved_file
+from .import_scope import ImportScopeError, open_approved_file, import_roots, _canonical_local
+from .portable import MAX_ARCHIVE
 
 
 class ClientError(Exception):
@@ -103,6 +104,89 @@ def media_upload(path, category):
         raise ClientError("Media import could not connect or the selected file is no longer available.") from None
 
 
+def snapshot_import(path):
+    try:
+        with open_approved_file(path) as (_, file):
+            size = os.fstat(file.fileno()).st_size
+            if not 0 < size <= MAX_ARCHIVE:
+                raise ClientError("Choose a nonempty snapshot no larger than 512 MiB.")
+            token = settings.cli_secret(create=False)
+            connection = http.client.HTTPConnection("127.0.0.1", settings.port(), timeout=90)
+            try:
+                _preflight(connection)
+                def chunks():
+                    remaining = size
+                    while remaining:
+                        chunk = file.read(min(1024 * 1024, remaining))
+                        if not chunk:
+                            raise ClientError("The selected file changed during import.")
+                        remaining -= len(chunk)
+                        yield chunk
+
+                connection.request("POST", "/api/projects/import", body=chunks(), headers={
+                    "Authorization": "Bearer " + token,
+                    "Content-Type": "application/zip", "Content-Length": str(size),
+                })
+                return _response(connection)
+            finally:
+                connection.close()
+    except ImportScopeError as error:
+        raise ClientError(str(error)) from None
+    except (OSError, ValueError, RuntimeError, http.client.HTTPException):
+        raise ClientError("Snapshot import could not reach Studio or read the approved file.") from None
+
+
+def snapshot_export(pid, revision, assets, filename):
+    target = None
+    wrote = False
+    try:
+        candidate = Path(filename).expanduser().absolute()
+        parent = _canonical_local(candidate.parent)
+        invalid_name = any(ord(c) < 32 or c in '<>:"|?*' for c in candidate.name)
+        if invalid_name or candidate.is_reserved() or candidate.suffix.lower() != ".zip" or not any(
+            parent.is_relative_to(root) for root in import_roots()
+        ):
+            raise ClientError("Choose a new .zip file in an owner-approved import/export folder.")
+        target = parent / candidate.name
+        if target.exists() or target.is_symlink():
+            raise ClientError("Snapshot destination already exists; choose a new filename.")
+        query = urlencode({"revision": revision, "assets": ",".join(assets)})
+        connection = http.client.HTTPConnection("127.0.0.1", settings.port(), timeout=90)
+        try:
+            _preflight(connection)
+            connection.request("GET", f"/api/projects/{path_id(pid)}/snapshot?{query}",
+                               headers={"Authorization": "Bearer " + settings.cli_secret(create=False)})
+            response = connection.getresponse()
+            if response.status != 200:
+                result = json.loads(response.read(102400))
+                raise ClientError(result.get("detail", "Studio could not create the snapshot."), 2)
+            size = response.length
+            if response.getheader("Content-Type") != "application/zip" or not isinstance(size, int) or not 0 < size <= MAX_ARCHIVE:
+                raise ClientError("Studio returned an invalid snapshot response.")
+            digest = sha256()
+            remaining = size
+            with target.open("xb") as file:
+                wrote = True
+                while remaining:
+                    chunk = response.read(min(1024 * 1024, remaining))
+                    if not chunk:
+                        raise ClientError("Snapshot download was interrupted.")
+                    file.write(chunk)
+                    digest.update(chunk)
+                    remaining -= len(chunk)
+            return {"file": str(target), "revision": revision, "size": size, "sha256": digest.hexdigest()}
+        finally:
+            connection.close()
+    except BaseException as error:
+        if wrote:
+            target.unlink(missing_ok=True)
+        if isinstance(error, ImportScopeError):
+            raise ClientError(str(error)) from None
+        if isinstance(error, (OSError, ValueError, RuntimeError, http.client.HTTPException)):
+            raise ClientError("Snapshot export failed; check Studio and the approved destination folder.") from None
+        raise
+
+
 def path_id(value):
     return quote(value, safe="")
 
@@ -141,6 +225,12 @@ def parser():
     projects.add_parser("list")
     project = commands.add_parser("project").add_subparsers(dest="action", required=True)
     project.add_parser("create").add_argument("--file", required=True, help="Episode JSON, or - for stdin")
+    project.add_parser("import").add_argument("--file", required=True)
+    export = project.add_parser("export")
+    export.add_argument("--id", required=True)
+    export.add_argument("--revision", type=int, required=True)
+    export.add_argument("--asset", action="append", default=[], help="Include a local media ID (repeatable).")
+    export.add_argument("--out", required=True, help="New ZIP in an owner-approved folder.")
     for action in ("show", "versions", "duplicate", "restore", "archive", "unarchive"):
         sub = project.add_parser(action)
         sub.add_argument("--id", required=True)
@@ -203,6 +293,10 @@ def run(args):
         return request("GET", "/api/projects")
     if command == "project" and args.action == "create":
         return request("POST", "/api/projects", read_episode(args.file))
+    if command == "project" and args.action == "export":
+        return snapshot_export(args.id, args.revision, args.asset, args.out)
+    if command == "project" and args.action == "import":
+        return snapshot_import(args.file)
     if command == "media":
         if args.action == "import":
             return media_upload(args.file, args.type)

@@ -20,3 +20,14 @@ Browser file selection always imports the chosen local copy. CLI imports are off
 - `GET /api/local-models` reports `enabled`, `status`, and discovered `models` from the owner-configured local endpoint, if enabled.
 - `POST /api/proposals` accepts `{idea,model}` and returns `{episode}`. It requires the ordinary same-origin write protection, and saves nothing.
 - Configuration and the safe manual fallback are documented in [Optional LM Studio planning](PROVIDERS.md#optional-lm-studio-planning).
+
+### Portable project snapshots
+
+- `GET /api/projects/{id}/snapshot?revision=3&assets=ID1,ID2` downloads the
+  exact revision as `application/zip`. The `assets` query is optional;
+  a saved native timeline at that revision is always included if present.
+- `POST /api/projects/import` with a bounded `application/zip` body creates
+  a separate project. Browser writes require origin and CSRF headers as
+  usual. The response is `{project, assetMap, sourceRevision}`; it does not
+  change an existing project. Read the [snapshot scope](PROJECT_FORMAT.md)
+  before using this endpoint as a backup.

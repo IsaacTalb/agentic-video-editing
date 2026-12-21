@@ -95,5 +95,30 @@ class LauncherSmoke(TestCase):
         log.unlink()
 
 
+    def test_portable_snapshot_via_cli_into_a_new_install(self):
+        self.launch("start", "--no-browser")
+        transfer = Path(self.temp.name).resolve() / "Portable transfer မြန်မာ"
+        transfer.mkdir()
+        approved = json.dumps([str(transfer)], ensure_ascii=False)
+        (Path(self.temp.name) / "config" / "import-roots.json").write_text(approved, encoding="utf-8")
+        project = self.cli("project", "create", "--file", str(ROOT / "examples" / "space.json"))
+        output = transfer / "A Little Space.zip"
+        args = ("project", "export", "--id", project["id"], "--revision", "1", "--out", str(output))
+        result = self.cli(*args)
+        self.assertEqual(result["size"], output.stat().st_size)
+        self.assertNotEqual(self.invoke("apps.api.cli", *args, check=False).returncode, 0)
+        self.launch("stop")
+        destination = Path(self.temp.name) / "fresh data"
+        self.env["STUDIO_DATA_ROOT"] = str(destination)
+        self.launch("start", "--no-browser")
+        (destination / "config" / "import-roots.json").write_text(approved, encoding="utf-8")
+        copied = self.cli("project", "import", "--file", str(output))
+        new_id = copied["project"]["id"]
+        self.assertNotEqual(project["id"], new_id)
+        self.launch("stop")
+        self.launch("start", "--no-browser")
+        self.assertEqual(self.cli("project", "show", "--id", new_id)["episode"], project["episode"])
+
+
 if __name__ == "__main__":
     main(verbosity=2)
