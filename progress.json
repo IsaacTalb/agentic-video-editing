@@ -16,12 +16,13 @@
       "evidence": [
         "Verified exact upstream MIT pin, pnpm lock, and generated three AssemblyScript modules; native round trip pending.",
         "Limited clip/audio FFmpeg proof: full decode of 3.000 s, 72 frames at 24 fps. Not an OpenReel export.",
-        "Portrait test fixture passed full FFmpeg decode, expected cuts and cue placement; native WebM is a separate acceptance job."
+        "Portrait test fixture passed full FFmpeg decode, expected cuts and cue placement; native WebM is a separate acceptance job.",
+        "Hosted clean pinned build passed. First browser run timed out on a readiness selector that assumed an empty timeline had a presented frame; locator now accepts the pinned editor's Program preview label."
       ],
       "pendingChecks": [
         "Verify real native import/trim/save/reopen and playable export on the pinned editor"
       ],
-      "nextAction": "Run the separate native portrait workflow; inspect which actual stage fails before changing the editor."
+      "nextAction": "Rerun the native portrait workflow from the corrected initial monitor gate."
     },
     {
       "id": "01",

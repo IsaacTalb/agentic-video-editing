@@ -1,6 +1,6 @@
 # Build status
 
-The offline Studio works. Full v1 acceptance is still in progress. The production brief and every acceptance target are in [PRODUCT_SPEC.md](PRODUCT_SPEC.md). No app has been hosted and no changes were made to OpenClaw.
+The offline Studio works. Full v1 acceptance is still in progress. The production brief and every acceptance target are in [PRODUCT_SPEC.md](PRODUCT_SPEC.md). No app has been hosted and no changes were made to OpenClaw. See the [expanded scope crosswalk](STUDIO_SCOPE.md) for the requested tools, tabs and remaining acceptance checks.
 
 | Phase | Delivered in this milestone | What remains |
 | --- | --- | --- |

@@ -95,3 +95,14 @@ A separate three-second synthetic FFmpeg proof passed full decoding: two
 trimmed color clips and one WAV, H.264/AAC, 24 fps, 72 pictures, 48 kHz.
 This only proves that small declared offline subset, not a translator for
 OpenReel effects, nor export of a manually edited timeline.
+
+### Hosted portrait acceptance
+
+The pinned editor type-check and complete Vite/WASM bundle passed from a
+clean Ubuntu checkout in [the first hosted run](https://github.com/IsaacTalb/agentic-video-editing/actions/runs/50728916095).
+That run stopped before import: the test waited for a rendered “Program
+frame” on an empty timeline. The pinned editor labels that canvas “Program
+preview” until it presents a frame. The readiness assertion now accepts the
+real empty monitor and verifies media controls before proceeding. A new
+browser run must pass import, saving, reopening and decoded export before
+these are marked verified.

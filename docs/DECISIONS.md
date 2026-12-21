@@ -6,3 +6,4 @@
 - Raw media is immutable by content identity. A change to a line describes affected script/shot records; finishing a render or attaching an editor session does not silently overwrite the record.
 - Draft image and audio fixtures are generated locally from original bundled recipes. Synthetic audio/approximate captions are labeled. The offline renderer is a scope-limited first path, not a substitute for rigged 3D animation or a live voice.
 - Expensive optional sources are out of the default install. Live access is a separate check, not an implicit prerequisite.
+- Prefer the Sculta workflow for new 3D work. Keep the standalone Blender sample optional, with no automatic fallback. The [scope crosswalk](STUDIO_SCOPE.md) maps the expanded production plan to the current app and its remaining tests.

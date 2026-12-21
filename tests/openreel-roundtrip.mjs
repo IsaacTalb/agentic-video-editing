@@ -157,7 +157,17 @@ try {
     await tab.goto(address, { waitUntil: "domcontentloaded" });
     await tab.getByRole("button", { name: "Open Studio timeline" }).click();
     await tab.waitForFunction(() => window.crossOriginIsolated === true && !!window.__openreelE2E);
-    await tab.locator('canvas[aria-label^="Program frame"]').waitFor({ timeout: 60000 });
+    // A fresh, empty project has a program MONITOR but not a presented frame.
+    // The native renderer output itself is checked after clips have been imported.
+    const monitor = tab.getByRole("img", { name: /^Program (preview|frame)( |$)/ });
+    try {
+      await expect(tab.getByRole("button", { name: "Save to Studio" })).toBeVisible({ timeout: 30000 });
+      await expect(tab.locator('[data-tour="assets"]')).toBeVisible({ timeout: 30000 });
+      await expect(monitor).toBeVisible({ timeout: 30000 });
+    } catch (error) {
+      console.error("Native editor readiness:", (await tab.locator("body").innerText()).slice(0, 1200));
+      throw error;
+    }
     return tab;
   }
   const page = await open(first);
