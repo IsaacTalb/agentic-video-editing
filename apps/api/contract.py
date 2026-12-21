@@ -44,6 +44,43 @@ class Shot(Strict):
     locked: bool = False
 
 
+class CaptionCue(Strict):
+    id: str = Field(pattern=ID)
+    startFrame: int = Field(ge=0, lt=7200)
+    endFrame: int = Field(ge=1, le=7200)
+    text: str = Field(min_length=1, max_length=1000)
+
+    @model_validator(mode="after")
+    def check_text(self):
+        lines = self.text.split("\n")
+        if len(lines) > 2 or any(not line.strip() for line in lines):
+            raise ValueError("Each caption must contain one or two nonempty lines")
+        if any(ord(c) < 32 and c != "\n" or 0xD800 <= ord(c) <= 0xDFFF for c in self.text):
+            raise ValueError("Caption text contains an invalid character")
+        return self
+
+
+class CaptionTrack(Strict):
+    sourceHash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    cues: list[CaptionCue] = Field(max_length=1500)
+
+    @model_validator(mode="after")
+    def check_order(self):
+        end = 0
+        ids = set()
+        for cue in self.cues:
+            if cue.id in ids or not end <= cue.startFrame < cue.endFrame:
+                raise ValueError("Caption IDs must be unique and times must be ordered without overlap")
+            end = cue.endFrame
+            ids.add(cue.id)
+        return self
+
+
+class CaptionEdit(Strict):
+    revision: int = Field(ge=1)
+    track: CaptionTrack | None
+
+
 class Episode(Strict):
     schemaVersion: Literal[1]
     title: str = Field(min_length=1, max_length=160)
@@ -52,6 +89,7 @@ class Episode(Strict):
     cast: list[Character] = Field(min_length=1, max_length=12)
     environment: str = Field(pattern=ID)
     shots: list[Shot] = Field(min_length=1, max_length=36)
+    captionTrack: CaptionTrack | None = None
 
     @model_validator(mode="after")
     def check_relationships(self):

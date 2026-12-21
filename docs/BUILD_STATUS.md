@@ -1,12 +1,12 @@
 # Build status
 
-This is the first offline milestone, not all of v1. The production brief and every acceptance target are in [PRODUCT_SPEC.md](PRODUCT_SPEC.md). No app has been hosted and no changes were made to OpenClaw.
+The offline Studio works. Full v1 acceptance is still in progress. The production brief and every acceptance target are in [PRODUCT_SPEC.md](PRODUCT_SPEC.md). No app has been hosted and no changes were made to OpenClaw.
 
 | Phase | Delivered in this milestone | What remains |
 | --- | --- | --- |
-| 00 | Pinned real OpenReel source and local build/bridge | See OpenReel evidence below; Windows and codec coverage are separate |
+| 00 | Pinned real OpenReel source, WASM and revision-bound bridge | Native browser round-trip and export evidence is separate; see below |
 | 01 | Loopback launcher, Windows entry points, dependency pins, read-only doctor, safe update | Physical Windows laptop and GPU acceptance |
-| 02 | SQLite projects, immutable revisions, optimistic edits, archive/duplicate/restore, persistent jobs | Portable project packaging and full managed data migration |
+| 02 | SQLite projects, immutable revisions, optimistic edits, archive/duplicate/restore, persistent jobs and scoped portable snapshots | Browser snapshot picker, whole-install history and full managed data migration |
 | 03 | Studio workspace with project/task state, script, storyboard, cast, Media/Sound, editor entry, caption and render review | See browser evidence below |
 | 04 | Local file picker/import, protected streaming, SHA-256 deduplication, audition, GLB preview | Full collection versioning, relinking, waveforms and transcoded proxies |
 | 05 | Editable script and shots with change review, slot mapping, lock conflicts, opt-in LM Studio idea proposals with explicit review/create | Live model, take-cache/retime integration, richer split/merge and timeline locks |
@@ -14,10 +14,10 @@ This is the first offline milestone, not all of v1. The production brief and eve
 | 07 | Original offline illustration assets, reusable Sculta mesh experiment and trusted Blender gear template | Full character rigs, rigged animation/export of complete episodes |
 | 08 | Provider-free draft/standard/full-HD profiles, per-shot checkpoints and cancellation | Blender render queue, per-frame recovery, device benchmarks |
 | 09 | Local WAV audition and deterministic offline mix/stems; synthetic demo cues clearly marked | Openverse, Earshot production integration and editorial controls |
-| 10 | SRT/VTT/soft captions and approximate offline timing, optional local Whisper adapter | Real local model run and interactive caption timing/text edits |
+| 10 | SRT/VTT/soft captions, revision-checked manual editor and CLI, optional local Whisper adapter | Real local ASR model, advanced word timing and font verification |
 | 11 | Native package persistence, optimistic revision guard and real editor build bridge | Full project-to-editor relinking, native effect/export parity, agent cut automation |
-| 12 | Render queue, review/download, QA metadata, FFmpeg probe and full decode | Master/captioned variants, rights checks, portable export and final visual QA |
-| 13 | Narrow CLI, episode schema, offline handoff and revision-aware writes | Remaining voice/caption/native-timeline CLI commands |
+| 12 | Render queue, review/download, QA metadata, FFmpeg probe and full decode | Clean/burned master variants, final rights and visual QA |
+| 13 | Narrow CLI, episode schema, offline handoff and revision-aware writes | Take selection, range/frame operations and native-timeline CLI |
 | 14 | Three original sample episodes, dependency locks and test harness | Full release acceptance on Isaac's laptop |
 | 15 | Intentionally deferred | No ComfyUI/Wan/LTX install or testing |
 
@@ -47,9 +47,19 @@ The improved A Little Space example is available from Projects as an editable co
 The repository includes a workspace-scoped OpenClaw skill, independent social-video briefs, examples and a no-server CLI preflight. It checks hook variants, frame timing, a planned payoff, missing media, claim/source evidence and rights/attribution declarations. The checker does not validate the truth or license of a declaration, analyze a finished video, or predict engagement. Actual OpenClaw skill loading on the laptop, native OpenReel export and new subject generation remain separate.
 
 
+### Portable revision transfer
+
+- The scoped CLI snapshot test exported to a spaced Unicode path, refused overwrite, imported into a fresh data store and reopened the exact episode after restart. API tests also checked the saved OpenReel package and explicitly selected originals byte-for-byte. [Windows and Ubuntu passed](https://github.com/IsaacTalb/agentic-video-editing/actions/runs/50727705438).
+- A snapshot is one revision, not a whole-install backup. It does not include prior revisions, renders/jobs, login configuration or unselected files.
+
 ### Production asset workflows
 
 - Sculta is the primary prop modeler; reviewed presets produce validated, reusable GLBs and static previews. Media previews current assets; the stock video renderer does not animate arbitrary GLBs.
 - Gemini CLI planning is offline and the provider is disabled by default. Live generation is opt-in, budgeted, and supplies local WAV takes for editorial review. No real Gemini call was made in this verification.
 - Transition SFX are original local 48 kHz WAV presets with explicit cut anchors. The Sound workspace can filter, audition, measure, and download originals. Importing a cue does not automatically change a timeline.
 - Launcher waits for its owned log and installation lock to close before reporting shutdown. Hosted Windows workflow remains separate from on-device validation.
+
+### Editable stock captions
+
+- Change text and frame ranges without rewriting the script. A saved override survives restart, is included in a portable revision, and exports as UTF-8 SRT/VTT and a soft track in subsequent stock renders. A conflicting revision or changed dialogue timing is flagged. Captions for a native timeline remain in OpenReel.
+- Chromium verified bilingual text and timing save/reload, SRT download, and 390/1366 px layouts. The offline CLI saved an override and reopened it after restart. An independently rendered portrait MP4 decoded the same bilingual cue. No live Whisper model or word-level alignment was tested.

@@ -11,13 +11,13 @@ from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
 from apps.worker.queue import Queue
 from . import settings
-from .contract import Archive, Duplicate, Edit, Episode, JobRequest, MEDIA_EXTENSIONS, Restore
+from .contract import Archive, CaptionEdit, Duplicate, Edit, Episode, JobRequest, MEDIA_EXTENSIONS, Restore
 from .file_formats import media_signature, validate_native
 from .local_planner import router as planner_router
 from .portable import MAX_ARCHIVE, read_snapshot, scratch, write_snapshot
@@ -170,7 +170,7 @@ def capabilities():
         "editor": (settings.editor_root() / "index.html").is_file(),
         "nativePackageSaveAvailable": (settings.editor_root() / "index.html").is_file(),
         "liveProviders": [],
-        "features": ["projects", "revisions", "offline-demo", "immutable-media", "queue", "portable-snapshot-v1"],
+        "features": ["projects", "revisions", "offline-demo", "immutable-media", "queue", "portable-snapshot-v1", "stock-caption-revisions"],
         "renderScope": "Supported offline templates; native OpenReel edits are not eligible for automated export.",
     }
 
@@ -371,6 +371,52 @@ def media_file(request: Request, asset_id: str):
     return FileResponse(path, media_type=MEDIA_TYPES[path.suffix], filename=row["name"], content_disposition_type="inline")
 
 
+def project_caption_state(project):
+    from integrations.ffmpeg.render import build_plan, RenderError
+    from integrations.ffmpeg.stock_captions import stock_captions
+
+    if project["hasOpenReel"]:
+        raise Problem(409, "Edit captions in OpenReel for a native timeline.")
+    try:
+        state = stock_captions(build_plan(project["episode"]), project["episode"].get("captionTrack"))
+    except RenderError:
+        raise Problem(409, "Captions need a script supported by the stock renderer.") from None
+    return {"revision": project["revision"], **state}
+
+
+@app.get("/api/projects/{project_id}/captions")
+def get_project_captions(request: Request, project_id: str, format: str | None = None):
+    from integrations.ffmpeg.stock_captions import subtitle_text
+
+    state = project_caption_state(store(request).project(project_id))
+    if format is None:
+        return state
+    if format not in {"srt", "vtt"}:
+        raise Problem(400, "Choose srt or vtt.")
+    if state["needsReview"]:
+        raise Problem(409, "Review saved captions against the current script before downloading.")
+    return Response(subtitle_text(state, format),
+                    media_type="text/vtt" if format == "vtt" else "text/plain",
+                    headers={"Content-Disposition": f'attachment; filename="captions.{format}"'})
+
+
+@app.patch("/api/projects/{project_id}/captions")
+def save_project_captions(request: Request, project_id: str, edit: CaptionEdit):
+    workspace = store(request)
+    project = workspace.project(project_id)
+    if project["revision"] != edit.revision or project["archived"]:
+        raise Problem(409, "Reopen the latest unarchived project before saving captions.")
+    state = project_caption_state(project)
+    track = edit.track
+    if track is not None:
+        if track.sourceHash != state["sourceHash"]:
+            raise Problem(409, "Review the caption timing against the current script.")
+        if any(cue.endFrame > state["durationFrames"] for cue in track.cues):
+            raise Problem(422, "A caption extends past the end of the current script.")
+    episode = dict(project["episode"], captionTrack=track.model_dump() if track is not None else None)
+    return workspace.change(project_id, edit.revision, episode=episode)
+
+
 def job_view(workspace, job):
     job["files"] = []
     if job["state"] == "succeeded":
@@ -392,6 +438,10 @@ def enqueue(request: Request, job: JobRequest):
     if not render_ready():
         raise Problem(503, "The offline renderer needs FFmpeg and ffprobe. Run Studio doctor.")
     workspace = store(request)
+    project = workspace.project(job.projectId, job.revision)
+    if project["episode"].get("captionTrack") is not None and not project["hasOpenReel"]:
+        if project_caption_state(project)["needsReview"]:
+            raise Problem(409, "Review saved captions against the current script before rendering.")
     return job_view(workspace, workspace.enqueue(job))
 
 

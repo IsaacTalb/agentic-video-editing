@@ -172,12 +172,43 @@ def run():
                 page.goto(project_url)
                 render = page.get_by_role("button", name="Render draft", exact=True)
                 expect(page.get_by_label("Line 1", exact=True)).to_be_visible()
+                page.get_by_role("button", name="Captions", exact=True).click()
+                cue = page.get_by_label("Caption 1 text")
+                expect(cue).to_have_value("A little space, please.")
+                cue.fill("စမ်းသပ်ချက် — hello!\nSecond line.")
+                page.get_by_label("Cue 1 start frame").fill("1")
+                page.get_by_role("button", name="Save captions", exact=True).click()
+                expect(page.get_by_text("Caption track saved.", exact=True)).to_be_visible()
+                page.reload()
+                expect(cue).to_have_value("စမ်းသပ်ချက် — hello!\nSecond line.")
+                expect(page.get_by_label("Cue 1 start frame")).to_have_value("1")
+                with page.expect_download() as result:
+                    page.get_by_role("link", name="Download saved SRT").click()
+                assert "စမ်းသပ်ချက် — hello!\nSecond line." in Path(result.value.path()).read_text(encoding="utf-8")
+                for width in (390, 1366):
+                    page.set_viewport_size({"width":width,"height":768})
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    if screenshots:
+                        page.screenshot(path=str(Path(screenshots)/f"studio-captions-{width}.png"))
                 render_checked = render.is_enabled()
                 if render_checked:
                     render.click()
                     expect(page.get_by_text("Render added to the local queue.", exact=True)).to_be_visible(timeout=10000)
                     expect(page.get_by_role("link", name="Review MP4")).to_be_visible(timeout=120000)
                     expect(page.locator("video")).to_be_visible()
+                    with page.expect_download() as result:
+                        page.get_by_role("link", name="captions.vtt", exact=True).click()
+                    output = Path(result.value.path()).read_text(encoding="utf-8")
+                    assert output.count(" --> ") == 1
+                    assert "စမ်းသပ်ချက် — hello!\nSecond line." in output
+                    with page.expect_download() as result:
+                        page.get_by_role("link", name="Review MP4", exact=True).click()
+                    embedded = subprocess.run(
+                        ["ffmpeg", "-v", "error", "-i", str(result.value.path()), "-map", "0:s:0", "-f", "srt", "-"],
+                        check=True, capture_output=True, encoding="utf-8", timeout=30,
+                    ).stdout
+                    assert embedded.count(" --> ") == 1
+                    assert "စမ်းသပ်ချက် — hello!\nSecond line." in embedded
                 else:
                     print("Browser render check skipped: FFmpeg renderer not enabled by this workspace.")
                 print("Studio browser acceptance passed: create, script diff, save, reload, version restore, WAV import, audition, responsive."

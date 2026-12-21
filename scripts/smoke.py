@@ -83,9 +83,19 @@ class LauncherSmoke(TestCase):
         self.assertTrue(qa)
         all_projects = self.cli("projects", "list")
         self.assertTrue(all_projects["projects"])
+        pid = all_projects["projects"][0]["id"]
+        captions = self.cli("captions", "show", "--id", pid)
+        track = {"sourceHash": captions["sourceHash"], "cues": captions["generated"]}
+        track["cues"][0]["text"] = "မင်္ဂလာပါ Studio"
+        edit = Path(self.temp.name) / "caption track.json"
+        edit.write_text(json.dumps(track, ensure_ascii=False), encoding="utf-8")
+        self.cli("captions", "apply", "--id", pid, "--revision", str(captions["revision"]), "--file", str(edit))
+        all_projects = self.cli("projects", "list")
         self.launch("stop")
         self.launch("start", "--no-browser")
         self.assertEqual(all_projects, self.cli("projects", "list"))
+        restored = self.cli("captions", "show", "--id", pid)
+        self.assertEqual(restored["track"]["cues"][0]["text"], "မင်္ဂလာပါ Studio")
         self.assertEqual(self.cli("jobs", "show", "--id", job_id)["state"], "succeeded")
         self.launch("stop")
         self.assertFalse(marker.exists())

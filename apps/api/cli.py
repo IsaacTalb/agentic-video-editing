@@ -191,7 +191,7 @@ def path_id(value):
     return quote(value, safe="")
 
 
-def read_episode(path):
+def read_episode(path, label="episode"):
     try:
         if path == "-":
             raw = sys.stdin.buffer.read(1024 * 1024 + 1)
@@ -199,10 +199,10 @@ def read_episode(path):
             with Path(path).open("rb") as source:
                 raw = source.read(1024 * 1024 + 1)
         if len(raw) > 1024 * 1024:
-            raise ClientError("Episode JSON exceeds 1 MiB.")
+            raise ClientError(f"{label.capitalize()} JSON exceeds 1 MiB.")
         return json.loads(raw.decode("utf-8-sig"))
     except (OSError, ValueError):
-        raise ClientError("Choose a readable UTF-8 episode JSON file.") from None
+        raise ClientError(f"Choose a readable UTF-8 {label} JSON file.") from None
 
 
 def render(project_id, revision, quality, key=None):
@@ -250,6 +250,12 @@ def parser():
     media_import = media.add_parser("import")
     media_import.add_argument("--type", required=True, choices=sorted(CATEGORIES))
     media_import.add_argument("--file", required=True)
+    captions = commands.add_parser("captions").add_subparsers(dest="action", required=True)
+    captions.add_parser("show").add_argument("--id", required=True)
+    caption_apply = captions.add_parser("apply")
+    caption_apply.add_argument("--id", required=True)
+    caption_apply.add_argument("--revision", required=True, type=int)
+    caption_apply.add_argument("--file", required=True, help="Caption track JSON; - reads stdin")
     demo = commands.add_parser("demo")
     demo.add_argument("--offline", action="store_true", required=True)
     demo.add_argument("--quality", choices=("draft", "standard", "final"), default="draft")
@@ -319,6 +325,13 @@ def run(args):
     if command == "qa":
         return request("GET", "/api/jobs/" + path_id(args.id) + "/files/qa.json")
     url = "/api/projects/" + path_id(args.id)
+    if command == "captions":
+        if args.action == "show":
+            return request("GET", url + "/captions")
+        track = read_episode(args.file, "caption track")
+        if not isinstance(track, dict):
+            raise ClientError("Provide a caption track object with sourceHash and cues.")
+        return request("PATCH", url + "/captions", {"revision": args.revision, "track": track})
     if command == "plan":
         return request("GET", url + "/plan")
     if command == "script":

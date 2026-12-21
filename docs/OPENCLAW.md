@@ -95,3 +95,20 @@ timeline, or call a provider during an offline render.
   a cue. Align the manifest's anchor with the edit, listen under the dialogue,
   and skip a cue that distracts. Import as Effects to audition and reuse.
   No sound is added to a real edit just by importing it.
+
+### Move a project or edit captions offline
+
+Export a selected revision to a new ZIP in an approved folder with
+`studio.cmd project export --id PROJECT_ID --revision REV --out PATH.zip --json`.
+Use `--asset MEDIA_ID` for each shared original to include. Import the ZIP in a
+separate Studio install with `studio.cmd project import --file PATH.zip --json`.
+The archive preserves that revision and any saved native timeline, not all
+project history. Keep it local if it contains private recordings.
+
+`studio.cmd captions show --id PROJECT_ID --json` returns the stock timeline's
+revision, current source hash, and frame-based cues. Write a UTF-8 JSON file
+containing just `sourceHash` and the edited `cues`, using the returned values as
+the starting point. Then run
+`studio.cmd captions apply --id PROJECT_ID --revision REV --file track.json --json`.
+An obsolete revision or timing fingerprint fails instead of replacing newer
+work. Use OpenReel for captions on a native timeline.

@@ -39,3 +39,5 @@ private footage or unpublished dialogue.
 Snapshots are **not** whole-install backups. They omit earlier revisions,
 job outputs, settings, keys, model weights, and unselected shared media.
 Import never erases existing project history or triggers rendering.
+
+`captionTrack` is an optional manual subtitle override on a saved stock episode. It stores ordered 24 fps frame intervals and a fingerprint of the script timing. A script edit preserves the old track but may flag it for review. To proceed, recheck or retime the existing cues and save again, or explicitly restore estimates. Changes affect subsequent stock renders only; old exports and native timelines are unchanged.

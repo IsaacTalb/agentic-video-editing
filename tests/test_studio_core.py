@@ -86,6 +86,55 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(restore["episode"]["shots"][0]["lines"][0]["text"], EXAMPLE["shots"][0]["lines"][0]["text"])
             self.assertEqual(client.post(url + "/archive", json={"revision": 3, "archived": True}, headers=auth).json()["archived"], True)
 
+    def test_manual_caption_revision_bounds_download_and_script_review(self):
+        with self.client() as client:
+            auth = self.session(client)
+            made = client.post("/api/projects", json=EXAMPLE, headers=auth).json()
+            url = "/api/projects/" + made["id"]
+            endpoint = url + "/captions"
+            data = client.get(endpoint).json()
+            self.assertEqual(data["generated"][0]["text"], "You said you needed space.")
+            first = {**data["generated"][0], "text": "စမ်းသပ်ချက် — Unicode!\nTwo lines.", "startFrame": 0}
+            track = {"sourceHash": data["sourceHash"], "cues": [first]}
+            for rejected in ([first, {**first, "id": "overlap"}],
+                             [{**first, "endFrame": data["durationFrames"] + 1}],
+                             [{**first, "text": "one\ntwo\nthree"}],
+                             [first, {**first, "startFrame": first["endFrame"], "endFrame": data["durationFrames"]}]):
+                attempt = client.patch(endpoint, json={"revision": 1, "track": {**track, "cues": rejected}}, headers=auth)
+                self.assertEqual(attempt.status_code, 422, attempt.text)
+            saved = client.patch(endpoint, json={"revision": 1, "track": track}, headers=auth)
+            self.assertEqual(saved.json()["revision"], 2, saved.text)
+            stale = client.patch(endpoint, json={"revision": 1, "track": None}, headers=auth)
+            self.assertEqual(stale.status_code, 409)
+        with self.client() as reopened:
+            auth = self.session(reopened)
+            data = reopened.get(endpoint).json()
+            self.assertEqual(data["track"], track)
+            self.assertFalse(data["needsReview"])
+            for fmt in ("srt", "vtt"):
+                subtitle = reopened.get(endpoint, params={"format": fmt})
+                self.assertIn(first["text"].encode("utf-8"), subtitle.content)
+                self.assertEqual(subtitle.content.count(b" --> "), 1)
+            episode = reopened.get(url).json()["episode"]
+            episode["cast"][0]["name"] = "Pip Robot"
+            preserved = reopened.patch(url, json={"revision": 2, "episode": episode}, headers=auth)
+            self.assertEqual(preserved.json()["revision"], 3)
+            self.assertFalse(reopened.get(endpoint).json()["needsReview"])
+            episode["shots"][0]["lines"][0]["text"] = "A shorter line."
+            changed = reopened.patch(url, json={"revision": 3, "episode": episode}, headers=auth)
+            self.assertEqual(changed.json()["revision"], 4)
+            self.assertTrue(reopened.get(endpoint).json()["needsReview"])
+            self.assertEqual(reopened.get(endpoint, params={"format": "vtt"}).status_code, 409)
+            with patch("apps.api.main.render_ready", return_value=True):
+                blocked = reopened.post("/api/jobs", json={
+                    "projectId": made["id"], "revision": 4, "idempotencyKey": "caption-review",
+                }, headers=auth)
+                self.assertEqual(blocked.status_code, 409)
+            self.assertEqual(reopened.get(endpoint).json()["track"], track)
+            cleared = reopened.patch(endpoint, json={"revision": 4, "track": None}, headers=auth)
+            self.assertEqual(cleared.json()["revision"], 5)
+            self.assertIn("A shorter line.", reopened.get(endpoint, params={"format": "srt"}).text)
+
     def test_media_duplicate_unicode_range_and_content_validation(self):
         stream = io.BytesIO()
         with wave.open(stream, "wb") as wav:

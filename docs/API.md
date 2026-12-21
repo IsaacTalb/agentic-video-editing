@@ -31,3 +31,7 @@ Browser file selection always imports the chosen local copy. CLI imports are off
   usual. The response is `{project, assetMap, sourceRevision}`; it does not
   change an existing project. Read the [snapshot scope](PROJECT_FORMAT.md)
   before using this endpoint as a backup.
+
+## Stock caption tracks
+
+`GET /api/projects/{id}/captions` returns timed script estimates, a saved manual track (if any), and a review flag. `PATCH` accepts `{revision, track: {sourceHash, cues: [{id, startFrame, endFrame, text}]}}`, or `track: null` to restore automatic estimates. Review against the current frame layout and use the sourceHash from GET. Order cues by time, use one or two nonempty lines per cue, and keep ranges inside the video with no overlap. `?format=srt` and `?format=vtt` download the current saved track as UTF-8. These endpoints do not edit native OpenReel timelines.

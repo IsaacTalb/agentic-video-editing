@@ -19,6 +19,7 @@ import time
 import wave
 
 from .illustrate import draw_frame
+from .stock_captions import stock_captions, subtitle_text
 
 MASTER = 24
 RATE = 48_000
@@ -159,43 +160,6 @@ def build_plan(episode):
     if not result:
         raise RenderError("Add a shot before rendering.")
     return result
-
-
-def _stamp(frames, decimal):
-    ms = (frames * 1000 + MASTER//2) // MASTER
-    sec, ms = divmod(ms,1000)
-    minutes, sec = divmod(sec,60)
-    hours, minutes = divmod(minutes,60)
-    return f"{hours:02d}:{minutes:02d}:{sec:02d}{decimal}{ms:03d}"
-
-
-def _captions(work, plans):
-    vtt = ["WEBVTT", ""]
-    srt = []
-    count = 0
-    for plan in plans:
-        for line in plan["lines"]:
-            count += 1
-            # Treat subtitle text as text, not native tags or editable markup.
-            # Normalize internal whitespace so multiline source cannot inject directives.
-            text = " ".join(line["text"].split()).replace("-->", "→")
-            words = text.split()
-            chunks = [" ".join(words[i:i+5]) for i in range(0, len(words), 5)]
-            if not chunks:
-                continue
-            step = (line["end"] - line["start"]) // len(chunks)
-            if step < 8:
-                chunks = [text]
-                step = line["end"] - line["start"]
-            for i, chunk in enumerate(chunks):
-                start = line["start"] + i*step
-                end = line["end"] if i == len(chunks)-1 else start+step
-                safe = chunk.replace("<", "‹").replace(">", "›").replace("&", "&amp;")
-                vtt.extend([f"{_stamp(start,'.')} --> {_stamp(end,'.')}", safe, ""])
-                srt.extend([str((len(srt)//4)+1), f"{_stamp(start,',')} --> {_stamp(end,',')}", safe.replace("&amp;", "&"), ""])
-    (work/"captions.srt").write_text("\n".join(srt),encoding="utf-8")
-    (work/"captions.vtt").write_text("\n".join(vtt),encoding="utf-8")
-    return len(srt)//4
 
 
 def _wave(path, clip):
@@ -373,6 +337,9 @@ def render_episode(episode: dict, quality: str, output: Path, *, cancelled=None,
     ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
     w,h,fps = _dimensions(episode.get("format"),quality)
     plans = build_plan(episode)
+    captions = stock_captions(plans, episode.get("captionTrack"))
+    if captions["needsReview"]:
+        raise RenderError("Review the saved captions against the new script timing before rendering.")
     root = Path(output).resolve()
     root.mkdir(parents=True,exist_ok=True)
     complete = root/"qa.json"
@@ -412,7 +379,9 @@ def render_episode(episode: dict, quality: str, output: Path, *, cancelled=None,
     with tempfile.TemporaryDirectory(dir=root,prefix="assemble-") as temp:
         work = Path(temp)
         report({"stage":"audio"})
-        n_cues = _captions(work,plans)
+        for file_format in ("srt", "vtt"):
+            (work/f"captions.{file_format}").write_text(subtitle_text(captions, file_format), encoding="utf-8")
+        n_cues = len(captions["generated"] if captions["track"] is None else captions["track"]["cues"])
         peak, voiced = _audio(work,plans,cancelled,episode)
         use_clip = ["file '../checkpoints/"+key+"'" for key in names]
         (work/"clips.txt").write_text("\n".join(use_clip)+"\n",encoding="ascii")
@@ -428,7 +397,7 @@ def render_episode(episode: dict, quality: str, output: Path, *, cancelled=None,
              cwd=work,cancelled=cancelled,label="Poster extraction")
         (work/"credits.txt").write_text(
             "Original stock illustrations and synthetic timing tones by Agentic Video Editing.\n"
-            "The dialogue stem uses bundled synthesized stock takes where available; other lines use timing tones. Captions are scripted estimates.\n"
+            "The dialogue stem uses bundled synthesized stock takes where available; other lines use timing tones.\n"
             "The gear motion is a stylized ratio demonstration, not a physics simulation.\n",
             encoding="utf-8")
         report({"stage":"verify"})
@@ -445,7 +414,7 @@ def render_episode(episode: dict, quality: str, output: Path, *, cancelled=None,
              cwd=work,cancelled=cancelled,label="Full video/audio decode")
         summary = {"status":"passed","inputHash":identity,"quality":quality,"width":w,"height":h,"fps":fps,
                    "frames":frames,"durationSeconds":measured,"masterFrames":plans[-1]["end"],"audioSampleRate":RATE,
-                   "captionCues":n_cues,"audioPeakDbfs":round(peak,2),"reusedShots":reused,
+                   "captionCues":n_cues,"captionSource":"manual" if captions["track"] is not None else "script-estimate","audioPeakDbfs":round(peak,2),"reusedShots":reused,
                    "syntheticDialogue":True,"syntheticSpeechLines":voiced,"checks":["ffprobe stream metadata","frame count","duration","full audio and video decode"],
                    "manualReview":["Composition, audio placement and script pacing require human review."],
                    "hashes":{name:_file_hash(work/name) for name in ARTIFACTS if name!="qa.json"}}

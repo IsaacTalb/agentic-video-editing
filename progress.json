@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastTestedCommit": "f629d8945d8664e7320b1f13d5859d5d6dd08538",
+  "lastTestedCommit": "2e16f78c1b0e0513ed7d2e21b7cc2c8af089aadb",
   "currentPhase": "00",
   "windowsVerified": false,
   "liveProvidersVerified": [],
@@ -26,23 +26,25 @@
       "id": "01",
       "state": "active",
       "evidence": [
-        "Linux portable launcher smoke passed: occupation, repeat start, stop, restart and spaced Unicode root."
+        "Linux portable launcher smoke passed: occupation, repeat start, stop, restart and spaced Unicode root.",
+        "Hosted Windows and Ubuntu clean setup, repeat-start/shutdown and browser smoke passed on 765ce05."
       ],
       "pendingChecks": [
-        "Run clean setup twice and start/stop on Windows 11"
+        "Repeat on Isaac's Windows laptop with the existing OpenClaw gateway left alone."
       ],
-      "nextAction": "Run clean setup twice and start/stop on Windows 11"
+      "nextAction": "Run doctor and clean setup on the physical laptop."
     },
     {
       "id": "02",
       "state": "active",
       "evidence": [
-        "SQLite revisions, queue concurrency/idempotency, recovery and safe fallback tested."
+        "SQLite revisions, queue concurrency/idempotency, recovery and safe fallback tested.",
+        "Portable V1 API and CLI snapshot, fresh-install import and reopen passed; includes selected originals and the native package when saved."
       ],
       "pendingChecks": [
-        "Complete portable project packaging and source provenance"
+        "Browser snapshot picker, full history transfer and managed data-root migration."
       ],
-      "nextAction": "Complete portable project packaging and source provenance"
+      "nextAction": "Use the documented CLI snapshot transfer or the manual full data-root backup; add browser controls later."
     },
     {
       "id": "03",
@@ -59,12 +61,13 @@
       "id": "04",
       "state": "active",
       "evidence": [
-        "WAV ingest, audition controls, Unicode and byte-range tests passed; no full GLB visual signoff."
+        "WAV ingest, audition controls, Unicode and byte-range tests passed; no full GLB visual signoff.",
+        "Pinned Sculta-generated GLB loaded and orbited in Chromium."
       ],
       "pendingChecks": [
-        "Verify actual GLB inspection and implement reusable collection revisions"
+        "Version reusable collections, relink missing assets, build proxies and waveforms."
       ],
-      "nextAction": "Verify actual GLB inspection and implement reusable collection revisions"
+      "nextAction": "Implement versioned reusable library records and relinking."
     },
     {
       "id": "05",
@@ -82,10 +85,11 @@
       "id": "06",
       "state": "active",
       "evidence": [
-        "Mocked no-double-billing Gemini, cache and 1–3 voice validation passed; no paid request."
+        "Mocked no-double-billing Gemini, cache and 1–3 voice validation passed; no paid request.",
+        "Offline plan and budgeted CLI generation path verified with mocked responses; take WAV exports are separate from narration."
       ],
       "pendingChecks": [
-        "Wire optional Gemini adapter into UI and do only explicitly approved provider testing"
+        "Browser voice/take workflow and one separately owner-authorized live probe."
       ],
       "nextAction": "Wire optional Gemini adapter into UI and do only explicitly approved provider testing"
     },
@@ -93,12 +97,13 @@
       "id": "07",
       "state": "active",
       "evidence": [
-        "Actual pinned Sculta GLB+PNG and CPU Blender gears checked; full actor rigs pending."
+        "Actual pinned Sculta GLB+PNG and CPU Blender gears checked; full actor rigs pending.",
+        "Sculta is the default for props; five real GLB and PNG recipes passed."
       ],
       "pendingChecks": [
         "Add full rigged characters and environments to Blender shot rendering"
       ],
-      "nextAction": "Add full rigged characters and environments to Blender shot rendering"
+      "nextAction": "Integrate reusable props into edited shots and prove pinned characters/locations separately."
     },
     {
       "id": "08",
@@ -115,7 +120,8 @@
       "id": "09",
       "state": "active",
       "evidence": [
-        "WAV media and FFmpeg demo mix/stems tested; wholesale audio editing still open."
+        "WAV media and FFmpeg demo mix/stems tested; wholesale audio editing still open.",
+        "Original transition effect pack with measured crop/impact anchors, duration and local preview/download."
       ],
       "pendingChecks": [
         "Add licensed recorded-source search and nondestructive sound timeline"
@@ -126,12 +132,13 @@
       "id": "10",
       "state": "active",
       "evidence": [
-        "SRT/VTT timing and UTF-8 tested; Faster-Whisper mocked only."
+        "SRT/VTT timing and UTF-8 tested; Faster-Whisper mocked only.",
+        "Manual Unicode text/frame edits and SRT download passed in Chromium at 390 and 1366 px; exact subtitle also decoded from a portrait MP4."
       ],
       "pendingChecks": [
-        "Verify an installed Whisper model, caption timing editor and regeneration"
+        "Verify actual local Faster-Whisper model and rich timing interactions/font shaping."
       ],
-      "nextAction": "Verify an installed Whisper model, caption timing editor and regeneration"
+      "nextAction": "Verify existing local ASR model offline; retain approved caption overrides."
     },
     {
       "id": "11",
@@ -148,21 +155,23 @@
       "id": "12",
       "state": "active",
       "evidence": [
-        "Draft, standard and 1080×1920 proof decoded; portable master packaging still open."
+        "Draft, standard and 1080×1920 proof decoded; portable master packaging still open.",
+        "Exact portable project revision transfers across managed roots with linked media validation."
       ],
       "pendingChecks": [
-        "Package independently validated final masters and portable projects"
+        "Final clean/burned masters, full visual/audio signoff and integrated rights review."
       ],
-      "nextAction": "Package independently validated final masters and portable projects"
+      "nextAction": "Validate a real native export and then package the supported final deliverables."
     },
     {
       "id": "13",
       "state": "active",
       "evidence": [
-        "Real offline CLI→job→QA after restart passed; scoped media import tested."
+        "Real offline CLI→job→QA after restart passed; scoped media import tested.",
+        "Local CLI applied a Unicode caption track and reopened the same revision after an owned restart."
       ],
       "pendingChecks": [
-        "Add missing scoped CLI operations and verify Windows hosts"
+        "Add take selection and native timeline agent controls after real editor acceptance."
       ],
       "nextAction": "Add missing scoped CLI operations and verify Windows hosts"
     },
@@ -170,10 +179,11 @@
       "id": "14",
       "state": "active",
       "evidence": [
-        "Original samples, documentation, acceptance scripts and CI workflow drafted."
+        "Original samples, documentation, acceptance scripts and CI workflow drafted.",
+        "GitHub Actions ran both Windows and Ubuntu successfully at 765ce05."
       ],
       "pendingChecks": [
-        "Run documented release workflow from a clean Windows checkout"
+        "Native edit/export gate, physical Windows laptop and final acceptance matrix."
       ],
       "nextAction": "Run documented release workflow from a clean Windows checkout"
     },

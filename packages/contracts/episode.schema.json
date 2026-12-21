@@ -191,6 +191,66 @@
       ],
       "title": "Shot",
       "type": "object"
+    },
+    "CaptionCue": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "startFrame": {
+          "exclusiveMaximum": 7200,
+          "minimum": 0,
+          "title": "Startframe",
+          "type": "integer"
+        },
+        "endFrame": {
+          "maximum": 7200,
+          "minimum": 1,
+          "title": "Endframe",
+          "type": "integer"
+        },
+        "text": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "startFrame",
+        "endFrame",
+        "text"
+      ],
+      "title": "CaptionCue",
+      "type": "object"
+    },
+    "CaptionTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "sourceHash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sourcehash",
+          "type": "string"
+        },
+        "cues": {
+          "items": {
+            "$ref": "#/$defs/CaptionCue"
+          },
+          "maxItems": 1500,
+          "title": "Cues",
+          "type": "array"
+        }
+      },
+      "required": [
+        "sourceHash",
+        "cues"
+      ],
+      "title": "CaptionTrack",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -242,6 +302,17 @@
       "minItems": 1,
       "title": "Shots",
       "type": "array"
+    },
+    "captionTrack": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CaptionTrack"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [

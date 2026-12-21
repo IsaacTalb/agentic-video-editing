@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { assetUrl,get,outputUrl,write,type Asset,type Capabilities,type Episode,type Job,type Project,type Shot,type Summary,type Version } from "./api";
 import {Icon} from "./icons";
 import {LocalPlanner} from "./LocalPlanner";
+import {CaptionEditor} from "./CaptionEditor";
 import "./style.css";
 
 const ModelPreview=lazy(()=>import("./ModelPreview").then(x=>({default:x.ModelPreview})));
@@ -46,6 +47,7 @@ function App(){
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
+  const [captionDirty,setCaptionDirty]=useState(false);
   const [search,setSearch]=useState("");
   const [mediaSearch,setMediaSearch]=useState("");
   const [category,setCategory]=useState("auto");
@@ -72,6 +74,7 @@ function App(){
   });
 
   function route(next:View,id=project?.id??null){
+    if(view==="Captions"&&next!==view&&captionDirty&&!window.confirm("Leave without saving your caption edits?"))return;
     if(next!==view&&(next==="Sound"||next==="Media")){
       setCategory("auto");setRoleFilter("all");setSelectedAsset(null);
     }
@@ -100,10 +103,10 @@ function App(){
     return()=>{active=false;clearInterval(timer);};
   },[]);
   useEffect(()=>{
-    if(!dirty)return;
+    if(!dirty&&!captionDirty)return;
     const protect=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};
     window.addEventListener("beforeunload",protect);return()=>window.removeEventListener("beforeunload",protect);
-  },[dirty]);
+  },[dirty,captionDirty]);
   useEffect(()=>{
     if(!dirty||!project||!draft||busy||project.archived)return;
     if(!draft.title.trim()||draft.shots.some(s=>s.lines.some(l=>!l.text.trim())))return;
@@ -165,7 +168,7 @@ function App(){
     }catch(e){setError("Could not read the episode: "+msg(e));}
   }
   function queue(q:string){
-    if(!project||busy||dirty)return;
+    if(!project||busy||dirty||captionDirty)return;
     void perform(()=>write<Job>("/api/jobs","POST",{projectId:project.id,revision:project.revision,quality:q,idempotencyKey:crypto.randomUUID()}),async job=>{
       setSelectedJob(job.id);route("Renders");await refreshJobs();
     },"Render added to the local queue.");
@@ -226,7 +229,7 @@ function App(){
       <div className="topbar">
         <button className="mobile-menu" aria-expanded={mobileNavigation} onClick={()=>setMobileNavigation(x=>!x)}>Menu</button>
         <div className="breadcrumbs"><button onClick={()=>route("Projects")}>Workspace</button><Icon name="chevron" width="13" height="13"/><strong>{draft?.title||view}</strong></div>
-        <div className="top-actions">{project&&<><span className="save-status" title={String(project.revision)}><i className={dirty?"status pending":"status"} />{busy?"Working…":project.archived?"Archived":dirty?"Unsaved edits":"Saved"}</span><button disabled={!dirty||disabled} onClick={()=>void save()}>Save</button><button className="primary" disabled={!caps?.renderer||disabled||dirty||!!project.hasOpenReel} onClick={()=>queue("draft")}><Icon name="play"/>Render draft</button></>}</div>
+        <div className="top-actions">{project&&<><span className="save-status" title={String(project.revision)}><i className={dirty||captionDirty?"status pending":"status"} />{busy?"Working…":project.archived?"Archived":dirty||captionDirty?"Unsaved edits":"Saved"}</span><button disabled={!dirty||disabled} onClick={()=>void save()}>Save</button><button className="primary" disabled={!caps?.renderer||disabled||dirty||captionDirty||!!project.hasOpenReel} onClick={()=>queue("draft")}><Icon name="play"/>Render draft</button></>}</div>
       </div>
       <div className="workspace">
         {(error||notice)&&<div className={error?"message error":"message"} role={error?"alert":"status"}>{error||notice}<button aria-label="Dismiss message" onClick={()=>{setError("");setNotice("");}}><Icon name="close"/></button></div>}
@@ -311,8 +314,10 @@ function App(){
             {caps?.editor?<><p>{project&&caps?.nativePackageSaveAvailable?"Open this project, then use the Studio controls in OpenReel to load or save its native timeline. Reopen from this tab to see the latest revision.":"Import your rendered footage and audio in OpenReel. Open an episode first to link a native timeline to the studio when supported."}</p><a className="button primary" href={project&&caps?.nativePackageSaveAvailable?`/editor/?project=${encodeURIComponent(project.id)}`:"/editor/"} target="_blank" rel="noreferrer"><Icon name="arrow"/>Open local editor</a><p className="muted">The editor opens in a new tab so this workspace stays open.</p></>:<><p>OpenReel is not built in this installation.</p><p className="muted">Follow the repository’s OpenReel setup instructions. No substitute timeline is provided.</p></>}</section></div>
         </>}
         {view==="Captions"&&<>
-          <Heading eyebrow="07 / ACCESSIBILITY" title="Captions" description="Review and download subtitle files from your completed local render."/>
-          {!completed?<Empty icon="caption" title="No caption file yet">{project?"Render a draft to generate line cues where supported.":"Open a project and render a draft."}</Empty>:<div className="panel edit-panel"><h2>Subtitle outputs</h2>{completed.files.filter(f=>/\.(srt|vtt|ass)$/i.test(f)).map(f=><a className="download-row" key={f} href={outputUrl(completed.id,f)} download={f}><Icon name="render"/>{f}</a>)}{!completed.files.some(f=>/\.(srt|vtt|ass)$/i.test(f))&&<p className="muted">This render did not return a subtitle file.</p>}</div>}
+          <Heading eyebrow="07 / ACCESSIBILITY" title="Captions" description="Edit, time and export subtitles for the current saved episode."/>
+          {project?<CaptionEditor key={project.id} project={project} readOnly={dirty||busy} onDirty={setCaptionDirty} onSave={p=>{setProject(p);setDraft(p.episode);setHistory([]);setFuture([]);setDiff(null);void refreshProjects();if(historyOpen)void loadVersions(p.id);}}/>:
+            <Empty icon="caption" title="No project open">Open a project to edit its subtitle track.</Empty>}
+          {completed&&<div className="panel edit-panel"><h2>Previous render · revision {completed.revision}</h2>{completed.files.filter(f=>/\.(srt|vtt)$/i.test(f)).map(f=><a className="download-row" key={f} href={outputUrl(completed.id,f)} download={f}><Icon name="render"/>{f}</a>)}</div>}
         </>}
         {view==="Renders"&&<>
           <Heading eyebrow="08 / OUTPUT" title="Renders" description="Local render jobs, saved exports and QA files. Work continues when this browser tab closes." actions={project&&<><select aria-label="Render quality" value={quality} onChange={e=>setQuality(e.target.value)}><option value="draft">Draft</option><option value="standard">Standard</option><option value="final">Full HD</option></select><button className="primary" disabled={dirty||busy||!caps?.renderer||project.archived||!!project.hasOpenReel} onClick={()=>queue(quality)}><Icon name="play"/>Queue render</button></>}/>
