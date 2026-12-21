@@ -70,3 +70,8 @@ The repository includes a workspace-scoped OpenClaw skill, independent social-vi
 - Chromium verified bilingual text and timing save/reload, SRT download, and 390/1366 px layouts. The offline CLI saved an override and reopened it after restart. An independently rendered portrait MP4 decoded the same bilingual cue. No live Whisper model or word-level alignment was tested.
 
 The [hosted native portrait fixture](https://github.com/IsaacTalb/agentic-video-editing/actions/runs/50731088433) exported a playable 3.020-second WebM after restart. Full decode, cut colors, and the audio cue window passed. [Core Windows and Ubuntu](https://github.com/IsaacTalb/agentic-video-editing/actions/runs/50731088591) passed separately.
+
+### Stickman and character motion
+
+- [Stickman Director](CHARACTER_AND_STICKMAN.md) now creates Whiteboard and Neon storyboards with the same saved episode and local render queue. Verified a real browser-created Neon draft, both styles' motion and cue tests, and a 6.000-second Whiteboard draft with 72 encoded frames, subtitle cues, separate stems, and local Flite speech for an edited English line.
+- Studio Media played and rendered an original skinned GLB with its embedded Wave animation. Chromium exported 72 portrait frames at 24 fps, with full decode and visible movement. The source is synthetic and not Humanoit; the upstream app did not complete a character export. No external services were used in the local rendering pipeline.

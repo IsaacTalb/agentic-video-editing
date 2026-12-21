@@ -1,4 +1,4 @@
-"""Four bundled synthetic speech takes. No runtime synthesis or paid service."""
+"""Bundled synthetic speech takes. No runtime synthesis or paid service."""
 from array import array
 from base64 import b85decode
 from functools import lru_cache
@@ -6,7 +6,10 @@ from hashlib import sha256
 import sys
 from zlib import decompress
 
-from .demo_voice_data import VOICE_FIXTURES
+from .demo_voice_data import VOICE_FIXTURES as DEMO
+from .stickman_voice_data import VOICE_FIXTURES as STICKMAN
+
+RECIPES = {False: DEMO, True: STICKMAN}
 
 
 def _linear_sample(code):
@@ -15,9 +18,9 @@ def _linear_sample(code):
     return (132-magnitude) if flip & 128 else (magnitude-132)
 
 
-@lru_cache(maxsize=4)
-def _clip(key: tuple[int, str]) -> bytes:
-    _, digest, payload = VOICE_FIXTURES[key]
+@lru_cache(maxsize=8)
+def _clip(key: tuple[int, str], stickman: bool) -> bytes:
+    _, digest, payload = RECIPES[stickman][key]
     fixture = decompress(b85decode(payload))
     if not 0 < len(fixture) <= 24_000 or sha256(fixture).hexdigest() != digest:
         raise ValueError("The stock voice fixture failed its integrity check.")
@@ -31,7 +34,7 @@ def _clip(key: tuple[int, str]) -> bytes:
     return out.tobytes()
 
 
-def bundled_line_pcm(text: str, voice_slot: int) -> bytes | None:
+def bundled_line_pcm(text: str, voice_slot: int, *, stickman: bool = False) -> bytes | None:
     """Return little-endian signed 16-bit mono PCM at 48 kHz for exact matches."""
     key = (voice_slot, text)
-    return _clip(key) if key in VOICE_FIXTURES else None
+    return _clip(key, stickman) if key in RECIPES[stickman] else None

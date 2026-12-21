@@ -112,3 +112,5 @@ the starting point. Then run
 `studio.cmd captions apply --id PROJECT_ID --revision REV --file track.json --json`.
 An obsolete revision or timing fingerprint fails instead of replacing newer
 work. Use OpenReel for captions on a native timeline.
+
+For offline 2D, create a bounded [Stickman Director episode](CHARACTER_AND_STICKMAN.md) and queue an approved revision. Reuse only owner-approved GLBs and rendered footage; a character animation preview/export remains a browser operation.

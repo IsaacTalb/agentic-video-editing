@@ -259,7 +259,7 @@ def parser():
     demo = commands.add_parser("demo")
     demo.add_argument("--offline", action="store_true", required=True)
     demo.add_argument("--quality", choices=("draft", "standard", "final"), default="draft")
-    demo.add_argument("--example", choices=("space", "gear", "three-voices"), default="space")
+    demo.add_argument("--example", choices=("space", "gear", "three-voices", "stickman"), default="space")
     for name in ("render", "produce"):
         sub = commands.add_parser(name)
         sub.add_argument("--id", required=True)

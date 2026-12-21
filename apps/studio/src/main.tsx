@@ -1,3 +1,4 @@
+import {StickmanDirector} from "./StickmanDirector";
 import { lazy,Suspense,useEffect,useState,type ChangeEvent,type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { assetUrl,get,outputUrl,write,type Asset,type Capabilities,type Episode,type Job,type Project,type Shot,type Summary,type Version } from "./api";
@@ -147,10 +148,10 @@ function App(){
   async function loadVersions(id:string){setVersions((await get<{versions:Version[]}>(`/api/projects/${id}/versions`)).versions);}
   function openProject(id:string){if(confirmDiscard())void perform(()=>get<Project>("/api/projects/"+id),p=>useProject(p));}
   function create(episode:Episode){if(confirmDiscard())void perform(()=>write<ConstructorResult>("/api/projects","POST",episode),async p=>{setCreation(false);setTitle("");useProject(p);await refreshProjects();},"Project created.");}
-  function loadRooftopSample(){
+  function loadSample(key:"space"|"stickman"){
     if(busy||!confirmDiscard())return;
     void perform(async ()=>{
-      const episode=await get<Episode>("/api/examples/space");
+      const episode=await get<Episode>(`/api/examples/${key}`);
       return write<Project>("/api/projects","POST",episode);
     },async p=>{setCreation(false);useProject(p);await refreshProjects();},"Editable example created. Choose Render draft to try it.");
   }
@@ -242,10 +243,11 @@ function App(){
               <p className="eyebrow">Featured offline example</p>
               <h2 id="sample-episode">A Little Space</h2>
               <p>Two rooftop robots. One falling star. One very big misunderstanding.</p>
-              <button type="button" onClick={loadRooftopSample} disabled={busy}><Icon name="board"/>Open editable example</button>
+              <button type="button" onClick={()=>loadSample("space")} disabled={busy}><Icon name="board"/>Open editable example</button>
             </div>
             <div className="sample-art" aria-hidden="true"><span /></div>
           </section>
+          <StickmanDirector disabled={busy} onCreate={create} onExample={()=>loadSample("stickman")}/>
           <LocalPlanner onCreate={create} disabled={busy}/>
           <section className="project-list"><div className="section-heading"><div><p className="eyebrow">LIBRARY</p><h2>{archived?"Archived projects":"Recent projects"}</h2></div><div className="actions"><label className="search"><Icon name="search"/><input aria-label="Search projects" placeholder="Search projects" value={search} onChange={e=>setSearch(e.target.value)}/></label><button aria-pressed={archived} onClick={()=>setArchived(x=>!x)}>{archived?"Active projects":"Archive"}</button></div></div>
           {projects.filter(p=>p.archived===archived&&p.title.toLocaleLowerCase().includes(search.toLocaleLowerCase())).length ?

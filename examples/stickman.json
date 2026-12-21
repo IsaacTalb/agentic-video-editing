@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "title": "Make It Move",
+  "format": "9:16",
+  "fps": 24,
+  "cast": [
+    {"id":"host","name":"Host","voiceSlot":1,"character":"stickman"}
+  ],
+  "environment":"stickman-whiteboard",
+  "shots":[
+    {"id":"hook","camera":"wide","action":"wave","lines":[
+      {"id":"line-1","speaker":"host","text":"Start with one line."}],
+      "cues":[{"id":"pop-1","event":"pop","offsetFrames":0,"query":"soft animation pop"}]},
+    {"id":"setup","camera":"detail","action":"point","lines":[
+      {"id":"line-2","speaker":"host","text":"Give it a purpose."}]},
+    {"id":"payoff","camera":"wide","action":"jump","lines":[
+      {"id":"line-3","speaker":"host","text":"Then make it move!"}],
+      "cues":[{"id":"land-1","event":"land","offsetFrames":0,"query":"short soft landing"}]}
+  ]
+}

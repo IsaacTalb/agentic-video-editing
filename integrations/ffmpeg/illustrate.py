@@ -130,6 +130,9 @@ def _gear(draw, x, y, r, count, angle, color, shadow):
 
 
 def draw_frame(episode, shot, plan, local_frame, width, height):
+    from .stickman import STYLES as STICKMAN_STYLES, render as render_stickman
+    if episode["environment"] in STICKMAN_STYLES:
+        return render_stickman(episode, shot, plan, local_frame, width, height)
     if episode["environment"] == "demo-rooftop" and shot.get("prop") in {None, "demo-star"}:
         from .rooftop import draw
         return draw(episode,shot,plan,local_frame,width,height)

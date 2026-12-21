@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from "react";
-import {Box3, Color, DirectionalLight, Group, HemisphereLight, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D} from "three";
+import {AnimationMixer, Box3, Color, DirectionalLight, Group, HemisphereLight, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type AnimationClip, type Object3D} from "three";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 
-import {canCaptureTurntable, captureTurntable} from "./TurntableExport";
+import {animationSeconds, canCaptureTurntable, captureTurntable} from "./TurntableExport";
 
 const GLB_MAX = 48 * 1024 * 1024;
 function validate(buffer:ArrayBuffer) {
@@ -24,6 +24,11 @@ export function ModelPreview({url}:{url:string}) {
   const resizeRef=useRef<(()=>void)|null>(null);
   const recording=useRef<AbortController|null>(null);
   const downloadUrl=useRef<string|null>(null);
+  const motion=useRef<{mixer:AnimationMixer;clips:AnimationClip[];playing:boolean;last:number|null;redraw:()=>void}|null>(null);
+  const [motions,setMotions]=useState<{name:string;duration:number}[]>([]);
+  const [selectedMotion,setSelectedMotion]=useState(0);
+  const [playing,setPlaying]=useState(false);
+  const [clipType,setClipType]=useState<"turntable"|"animation">("turntable");
   const [clip,setClip]=useState<string|null>(null);
   const [recordingClip,setRecordingClip]=useState(false);
   const [recordingStatus,setRecordingStatus]=useState("");
@@ -34,6 +39,7 @@ export function ModelPreview({url}:{url:string}) {
     if(!root)return;
     setStatus("Loading model…");
     setClip(null);setRecordingClip(false);setRecordingStatus("");
+    setMotions([]);setSelectedMotion(0);setPlaying(false);turn.current=false;setSpinning(false);
     let renderer:WebGLRenderer;
     try{renderer=new WebGLRenderer({antialias:true,alpha:true});}
     catch{setStatus("A WebGL-capable desktop browser is required to preview 3D.");return;}
@@ -53,8 +59,13 @@ export function ModelPreview({url}:{url:string}) {
     const fit=()=>{const {clientWidth:w,clientHeight:h}=root;if(!w||!h||recording.current)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);redraw=true;};
     resizeRef.current=fit;
     const resize=new ResizeObserver(fit); resize.observe(root);
-    renderer.setAnimationLoop(()=>{
+    renderer.setAnimationLoop(time=>{
       if(recording.current)return;
+      const playback=motion.current;
+      if(playback?.playing){
+        if(playback.last!==null)playback.mixer.update(Math.min(.05,Math.max(0,(time-playback.last)/1000)));
+        playback.last=time;redraw=true;
+      }
       const active=mesh.current;
       if(active&&turn.current&&!reducedMotion.matches){active.rotation.y+=0.009;redraw=true;}
       controls.update();
@@ -76,15 +87,40 @@ export function ModelPreview({url}:{url:string}) {
         const scale=Math.max(dims.x,dims.y,dims.z);
         if(!scale||!Number.isFinite(scale)){dispose(model.scene);throw new Error("Model has no visible, finite geometry.");}
         model.scene.position.copy(center).multiplyScalar(-1/scale); model.scene.scale.setScalar(1/scale);
-        const pivot=new Group();pivot.add(model.scene);modelRoot=pivot;scene.add(pivot);mesh.current=pivot;controls.saveState();redraw=true;setStatus("");
+        const pivot=new Group();pivot.add(model.scene);modelRoot=pivot;scene.add(pivot);mesh.current=pivot;
+        const embedded=model.animations.filter(clip=>Number.isFinite(clip.duration)&&clip.duration>0&&clip.tracks.length>0).slice(0,32);
+        if(embedded.length){
+          motion.current={mixer:new AnimationMixer(pivot),clips:embedded,playing:false,last:null,redraw:()=>{redraw=true;}};
+          setMotions(embedded.map((clip,index)=>({name:clip.name||`Motion ${index+1}`,duration:animationSeconds(clip)})));
+        }
+        controls.saveState();redraw=true;setStatus("");
       }catch(e){if(!stopped)setStatus(e instanceof Error?e.message:"3D model is unavailable.");}
     }
     void load();
-    return ()=>{stopped=true;recording.current?.abort();recording.current=null;if(downloadUrl.current){URL.revokeObjectURL(downloadUrl.current);downloadUrl.current=null;}controller.abort();resize.disconnect();renderer.setAnimationLoop(null);controls.dispose();if(modelRoot)dispose(modelRoot);mesh.current=null;controlsRef.current=null;rendererRef.current=null;resizeRef.current=null;renderer.dispose();renderer.domElement.remove();};
+    return ()=>{stopped=true;recording.current?.abort();recording.current=null;if(downloadUrl.current){URL.revokeObjectURL(downloadUrl.current);downloadUrl.current=null;}controller.abort();resize.disconnect();renderer.setAnimationLoop(null);controls.dispose();motion.current?.mixer.stopAllAction();if(modelRoot)motion.current?.mixer.uncacheRoot(modelRoot);motion.current=null;if(modelRoot)dispose(modelRoot);mesh.current=null;controlsRef.current=null;rendererRef.current=null;resizeRef.current=null;renderer.dispose();renderer.domElement.remove();};
   },[url]);
-  async function makeClip() {
+  function stopMotion() {
+    const player=motion.current;
+    if(player){player.playing=false;player.last=null;player.mixer.stopAllAction();player.redraw();}
+    setPlaying(false);
+  }
+  function toggleMotion() {
+    const player=motion.current;
+    const selected=player?.clips[selectedMotion];
+    if(!player||!selected)return;
+    if(player.playing){stopMotion();return;}
+    player.mixer.stopAllAction();
+    player.mixer.clipAction(selected).reset().play();
+    player.mixer.update(0);
+    player.last=null;player.playing=true;
+    turn.current=false;setSpinning(false);
+    player.redraw();setPlaying(true);
+  }
+  async function makeClip(animation?:AnimationClip) {
     const renderer=rendererRef.current,model=mesh.current;
     if(recording.current||!renderer||!model)return;
+    stopMotion();
+    const type=animation?"animation":"turntable";
     const controller=new AbortController();
     recording.current=controller;
     setRecordingClip(true);setRecordingStatus("Rendering locally. Keep this tab visible.");
@@ -92,12 +128,12 @@ export function ModelPreview({url}:{url:string}) {
       // Allow the busy state to render before starting synchronous canvas setup.
       await new Promise(resolve=>window.setTimeout(resolve,60));
       controller.signal.throwIfAborted();
-      const blob=await captureTurntable(renderer,model,controller.signal,frames=>{if(!controller.signal.aborted)setRecordingStatus(`Encoded ${frames} of 48 frames locally.`);});
+      const blob=await captureTurntable(renderer,model,controller.signal,(frames,total)=>{if(!controller.signal.aborted)setRecordingStatus(`Encoded ${frames} of ${total} frames locally.`);},animation);
       if(controller.signal.aborted)return;
       if(downloadUrl.current)URL.revokeObjectURL(downloadUrl.current);
       const url=URL.createObjectURL(blob);downloadUrl.current=url;
-      setClip(url);setRecordingStatus("Turntable ready to preview or download.");
-    } catch(error){if(!controller.signal.aborted)setRecordingStatus(error instanceof Error?error.message:"Could not record this turntable.");}
+      setClipType(type);setClip(url);setRecordingStatus(animation?"Animation ready to preview or download.":"Turntable ready to preview or download.");
+    } catch(error){if(!controller.signal.aborted)setRecordingStatus(error instanceof Error?error.message:"Could not record this 3D clip.");}
     finally {if(recording.current===controller){recording.current=null;resizeRef.current?.();setRecordingClip(false);}}
   }
 
@@ -107,14 +143,22 @@ export function ModelPreview({url}:{url:string}) {
     <p role="status">{status}</p>
     <div className="actions">
       <button onClick={()=>controlsRef.current?.reset()} disabled={!!status}>Fit / reset view</button>
-      <button aria-pressed={spinning} disabled={!!status||recordingClip} onClick={()=>{turn.current=!turn.current;setSpinning(turn.current);}}>{spinning?"Stop turntable":"Turntable"}</button>
-      <button disabled={!!status||!canRecord||recordingClip} onClick={makeClip}>Make turntable clip</button>
+      <button aria-pressed={spinning} disabled={!!status||recordingClip} onClick={()=>{stopMotion();turn.current=!turn.current;setSpinning(turn.current);}}>{spinning?"Stop turntable":"Turntable"}</button>
+      <button disabled={!!status||!canRecord||recordingClip} onClick={()=>void makeClip()}>Make turntable clip</button>
       {recordingClip&&<button onClick={()=>{recording.current?.abort();setRecordingStatus("Recording canceled.");}}>Cancel recording</button>}
     </div>
+    {motions.length>0&&<div className="actions">
+      <label>Embedded animation <select value={selectedMotion} disabled={recordingClip} onChange={e=>{stopMotion();setSelectedMotion(Number(e.target.value));}}>
+        {motions.map((entry,index)=><option key={index} value={index}>{entry.name}</option>)}
+      </select></label>
+      <button aria-pressed={playing} disabled={recordingClip} onClick={toggleMotion}>{playing?"Stop animation":"Play animation"}</button>
+      <button disabled={!canRecord||recordingClip} onClick={()=>{const selected=motion.current?.clips[selectedMotion];if(selected)void makeClip(selected);}}>Make animation clip</button>
+      <small>Export: first {motions[selectedMotion]?.duration.toFixed(2)} s, portrait, silent.</small>
+    </div>}
     {canRecord?<p role="status">{recordingStatus}</p>:<p>Turntable export requires a compatible desktop browser.</p>}
     {clip&&<div className="actions">
-      <video controls playsInline preload="metadata" src={clip} aria-label="Recorded turntable clip" />
-      <a href={clip} download="turntable.webm">Download turntable WebM</a>
+      <video controls playsInline preload="metadata" src={clip} aria-label={`Recorded ${clipType} clip`} />
+      <a href={clip} download={`${clipType}.webm`}>Download {clipType} WebM</a>
     </div>}
   </div>;
 }

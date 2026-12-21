@@ -47,9 +47,9 @@ distinguish delivered slices from full acceptance.
 | Requested workspace | Current path | Still to prove or implement |
 | --- | --- | --- |
 | Dashboard / Projects | Projects and Renders show recent work and job state | Resource dashboard, measured hardware readings |
-| Scripts / Storyboard | Editable saved revisions and reviewed local planning | Richer scene actions and dependent-take retiming |
+| Scripts / Storyboard | Editable saved revisions, reviewed local planning, and a two-style offline Stickman Director | Richer scene actions and dependent-take retiming |
 | Characters / Environments | Cast slots, set IDs and bundled originals | Versioned collections, reusable actions, poses and location anchors |
-| Media / 3D Studio | Local imports and metadata; Sculta CLI plus browser GLB preview and fixed VP8 turntable clip | Browser authoring, reusable actor performances, source/version management |
+| Media / 3D Studio | Local imports and metadata; Sculta CLI plus browser GLB preview, fixed VP8 turntable and named embedded-animation clips | Browser authoring, reusable actor performances, source/version management |
 | Voices | Cast slots, separate budgeted Gemini CLI takes and local WAV | Browser audition/selection and timeline binding, owner-authorized live verification |
 | Sound | Scoped library, role filters, audition and local transition presets | Native cue placement, nondestructive full mix, license evidence, Openverse and Earshot |
 | Editor | Pinned local OpenReel, revision-bound native package, and Linux Chromium portrait save/restart/export proof | Broader agent edits, native effect coverage and on-device Windows verification |

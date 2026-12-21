@@ -10,6 +10,8 @@ Set AVE_SCREENSHOTS to write demo-only screenshots to a directory.
 Set AVE_TEST_ONLY=planner to run only the stubbed model proposal flow.
 Set AVE_TEST_SCULTA_GLB to a generated GLB to exercise 3D capture and decode.
 Optional AVE_TEST_TURNTABLE_OUTPUT must name a new directory for the demo clip.
+Set AVE_TEST_ONLY=character to generate and exercise the original skinned-wave fixture.
+Set AVE_TEST_ONLY=stickman to render a Director project made in the browser.
 """
 from pathlib import Path
 import json
@@ -111,6 +113,62 @@ def verify_turntable(page, folder):
 
 
 
+def check_character(page, origin, folder):
+    source = folder / "original-host-wave.glb"
+    subprocess.run([sys.executable, str(ROOT / "tests/fixtures/make_wave_fixture.py"), str(source)], check=True)
+    page.goto(origin)
+    page.get_by_role("button", name="Media", exact=True).click()
+    page.locator("input[type=file]").set_input_files(source)
+    page.get_by_role("button", name=source.name, exact=False).click()
+    expect(page.get_by_label("Embedded animation")).to_have_value("0", timeout=25000)
+    expect(page.get_by_label("Embedded animation").locator("option")).to_have_text("Wave")
+    page.get_by_role("button", name="Play animation").click()
+    expect(page.get_by_role("button", name="Stop animation")).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="Stop animation").click()
+    page.get_by_role("button", name="Make animation clip").click()
+    link = page.get_by_role("link", name="Download animation WebM")
+    try:
+        expect(link).to_be_visible(timeout=185000)
+    except AssertionError as exc:
+        raise AssertionError("Animation clip missing: " + page.locator(".model").inner_text()) from exc
+    with page.expect_download() as capture:
+        link.click()
+    file = folder / "original-host-wave.webm"
+    capture.value.save_as(file)
+    report = json.loads(subprocess.check_output(["ffprobe","-v","error","-count_frames",
+        "-show_streams","-show_format","-of","json",str(file)]))
+    [video] = report["streams"]
+    assert (video["codec_name"],video["width"],video["height"],int(video["nb_read_frames"])) == ("vp8",720,1280,72), report
+    assert abs(float(report["format"]["duration"])-3) < .045, report
+    frames = subprocess.check_output(["ffmpeg","-v","error","-xerror","-i",str(file),"-vsync","0","-f","framemd5","-"],text=True)
+    hashes = [line.rsplit(",",1)[-1].strip() for line in frames.splitlines() if line and not line.startswith("#")]
+    assert len(hashes) == 72 and len(set(hashes)) >= 20
+    if output := os.environ.get("AVE_TEST_CHARACTER_OUTPUT"):
+        dest = Path(output)
+        dest.mkdir(parents=True,exist_ok=False)
+        shutil.copyfile(file,dest / file.name)
+    print(f"Original skinned GLB: Wave exported 72 portrait frames; {report['format']['duration']}s; full decode and motion passed.")
+
+
+def check_stickman(page, origin):
+    page.goto(origin)
+    panel = page.get_by_role("region", name="Stickman Director")
+    panel.get_by_text("Create from script", exact=True).click()
+    panel.get_by_label("Stickman title").fill("Director browser proof")
+    panel.get_by_label("Animation style").select_option("stickman-neon")
+    panel.get_by_label("Stickman script").fill("Start here.\nNow you see it.")
+    panel.get_by_role("button", name="Create stickman storyboard").click()
+    expect(page.get_by_label("Project title")).to_have_value("Director browser proof")
+    expect(page.get_by_label("Line 1", exact=True)).to_have_value("Start here.")
+    page.get_by_role("button", name="Render draft", exact=True).click()
+    expect(page.get_by_role("link", name="Review MP4")).to_be_visible(timeout=120000)
+    with page.expect_download() as download:
+        page.get_by_role("link", name="captions.vtt", exact=True).click()
+    cues=Path(download.value.path()).read_text(encoding="utf-8")
+    assert "Start here." in cues and "Now you see it." in cues
+    print("Stickman Director: submitted Neon script in Studio; queued draft and decoded caption file passed.")
+
+
 def run():
     with tempfile.TemporaryDirectory(prefix="AVE browser smoke ") as scratch:
         data = Path(scratch)
@@ -142,11 +200,20 @@ def run():
                 if executable := os.environ.get("AVE_TEST_CHROMIUM"):
                     launch["executable_path"] = executable
                 prop = os.environ.get("AVE_TEST_SCULTA_GLB")
-                if prop:
+                mode = os.environ.get("AVE_TEST_ONLY")
+                if prop or mode == "character":
                     launch["args"] = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
                 browser = playwright.chromium.launch(**launch)
                 page = browser.new_page(viewport={"width": 1366, "height": 768})
                 expect.set_options(timeout=10000)
+                if mode == "character":
+                    check_character(page,origin,data)
+                    browser.close()
+                    return
+                if mode == "stickman":
+                    check_stickman(page,origin)
+                    browser.close()
+                    return
                 if prop:
                     page.goto(origin)
                     page.get_by_role("button", name="Media", exact=True).click()

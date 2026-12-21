@@ -20,6 +20,7 @@ import wave
 
 from .illustrate import draw_frame
 from .stock_captions import stock_captions, subtitle_text
+from .stickman import ACTIONS as STICKMAN_ACTIONS, CUE_ANCHORS as STICKMAN_CUES, STYLES as STICKMAN_STYLES
 
 MASTER = 24
 RATE = 48_000
@@ -102,23 +103,30 @@ def build_plan(episode):
         raise RenderError("The offline renderer cannot export a native editor revision.")
     if episode.get("fps") != MASTER or episode.get("schemaVersion") != 1:
         raise RenderError("The offline renderer requires episode schema 1 and 24 fps.")
-    if episode.get("environment") not in {"demo-rooftop", "demo-indoor"}:
-        raise RenderError("Only the bundled rooftop and indoor sets are available for offline rendering.")
+    environment = episode.get("environment")
+    stickman = environment in STICKMAN_STYLES
+    if not stickman and environment not in {"demo-rooftop", "demo-indoor"}:
+        raise RenderError("Choose a bundled rooftop, indoor, or stickman style for offline rendering.")
+    supported_cast = {"stickman", "offscreen"} if stickman else {"demo-teal", "demo-orange", "offscreen"}
     cast = {}
     for member in episode.get("cast", []):
-        if member.get("character") not in {"demo-teal", "demo-orange", "offscreen"}:
-            raise RenderError("The offline renderer does not yet render custom characters.")
+        if member.get("character") not in supported_cast:
+            raise RenderError("Choose the bundled characters for this environment; custom assets are not supported.")
         if member.get("voiceSlot") not in (1, 2, 3):
             raise RenderError("Voice slots are limited to 1–3.")
         cast[member["id"]] = member
     if sum(c.get("character") != "offscreen" for c in cast.values()) > 2:
         raise RenderError("The offline recipe supports two visible characters; extra speakers must be off-screen.")
+    if stickman and not any(c["character"] == "stickman" for c in cast.values()):
+        raise RenderError("Stickman scenes require one or two on-screen stick figures.")
     result = []
     current = 0
+    actions = STICKMAN_ACTIONS if stickman else {"idle", "drop", "grow", "wave"}
+    props = {None} if stickman else {None, "demo-star", "demo-token", "demo-table", "demo-gears"}
     for shot in episode.get("shots", []):
         if (shot.get("camera") not in {"wide", "detail"}
-                or shot.get("action") not in {"idle", "drop", "grow", "wave"}
-                or shot.get("prop") not in {None, "demo-star", "demo-token", "demo-table", "demo-gears"}):
+                or shot.get("action") not in actions
+                or shot.get("prop") not in props):
             raise RenderError("A shot uses an unsupported camera, action, or prop.")
         if shot.get("prop") == "demo-gears" and shot["action"] != "idle":
             raise RenderError("The stylized gear demonstrator supports idle rotation only.")
@@ -143,13 +151,20 @@ def build_plan(episode):
                           "speaker": speaker["id"], "slot": speaker["voiceSlot"], "name": speaker["name"]})
             t += duration + math.ceil(line.get("pauseAfterMs", 180)/1000*MASTER)
         for cue in shot.get("cues", []):
-            if cue.get("event") != "impact" or shot["action"] != "drop":
+            event = cue.get("event")
+            if stickman:
+                local_anchor = STICKMAN_CUES.get(event, {}).get(shot["action"])
+                if local_anchor is None:
+                    raise RenderError("Use pop with wave/point, or land with jump.")
+            elif event == "impact" and shot["action"] == "drop":
+                local_anchor = 12
+            else:
                 raise RenderError("Only the stock drop impact cue is supported by the offline recipe.")
-            anchor = start + 12
+            anchor = start + local_anchor
             when = anchor + cue.get("offsetFrames", 0)
             if when < start:
                 raise RenderError("A cue would occur before the start of its shot.")
-            cues.append({"id": cue["id"], "at": when})
+            cues.append({"id": cue["id"], "at": when, **({"event": event} if stickman else {})})
             cue_end = max(cue_end, when + 13)
         current = max(start+48, t+9, cue_end)
         current += current % 2  # Exactly representable at both 12 and 24 fps.
@@ -174,13 +189,56 @@ def _wave(path, clip):
         clip.byteswap()
 
 
-def _audio(work, plans, cancelled, episode):
+def _has_flite(ffmpeg, work, cancelled):
+    try:
+        filters = _run([ffmpeg, "-nostdin", "-hide_banner", "-filters"], cwd=work,
+                       cancelled=cancelled, label="Local speech capability check", timeout=8)
+    except RenderCancelled:
+        raise
+    except (OSError, RenderError):
+        return False
+    return any(row.split()[1:2] == [b"flite"] for row in filters.splitlines())
+
+
+def _stickman_speech(ffmpeg, work, line, sample_limit, cancelled):
+    # Fixed repository-controlled filter graph and safe relative input filename.
+    # Script content is only ever written as plain text, never part of the graph.
+    text = " ".join(line["text"].split())
+    if (not text.isascii() or not 0 < len(text) <= 280 or
+            not any(c.isalpha() for c in text) or any(ord(c) < 32 or ord(c) == 127 for c in text)):
+        return None
+    duration_cap = min(8.0, sample_limit/RATE + .12)
+    voice = ("slt", "rms", "kal")[line["slot"]-1]
+    (work/"voice-text.txt").write_text(text, encoding="ascii")
+    try:
+        pcm = _run([ffmpeg, "-nostdin", "-hide_banner", "-v", "error", "-f", "lavfi",
+                    "-i", "flite=textfile=voice-text.txt:voice="+voice,
+                    "-af", "atempo=1.25,highpass=f=140,lowpass=f=4900,"
+                           "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-40dB,"
+                           "areverse,silenceremove=start_periods=1:start_duration=0.02:start_threshold=-40dB,areverse,"
+                           "alimiter=limit=0.67",
+                    "-t", f"{duration_cap:.4f}", "-ar", str(RATE), "-ac", "1", "-f", "s16le", "pipe:1"],
+                   cwd=work, cancelled=cancelled, label="Optional local English speech", timeout=12)
+    except RenderCancelled:
+        raise
+    except (OSError, RenderError):
+        return None
+    samples = len(pcm)//2
+    if len(pcm) % 2 or not 480 <= samples <= sample_limit or samples >= int(duration_cap*RATE)-480:
+        return None  # Do not use a truncated or non-fitting utterance.
+    return pcm
+
+
+def _audio(work, plans, cancelled, episode, ffmpeg, flite=False):
     from .bundled_voice import bundled_line_pcm
 
     n = plans[-1]["end"] * SAMPLES_PER_FRAME
     dialogue = array("h",[0])*n
     sfx = array("h",[0])*n
     voiced = 0
+    local_speech = 0
+    attempted = 0
+    timing_tones = 0
 
     def add(start, seconds, waveform):
         count = max(0,min(round(seconds*RATE),n-start))
@@ -220,7 +278,11 @@ def _audio(work, plans, cancelled, episode):
             _check(cancelled)
             length = (line["end"] - line["start"]) * SAMPLES_PER_FRAME
             start = line["start"] * SAMPLES_PER_FRAME
-            pcm = bundled_line_pcm(line["text"],line["slot"])
+            pcm = bundled_line_pcm(line["text"],line["slot"],stickman=episode["environment"] in STICKMAN_STYLES)
+            if not pcm and flite and attempted < 24:
+                attempted += 1
+                pcm = _stickman_speech(ffmpeg,work,line,length,cancelled)
+                local_speech += int(pcm is not None)
             if pcm:
                 voice=array("h")
                 voice.frombytes(pcm)
@@ -233,6 +295,7 @@ def _audio(work, plans, cancelled, episode):
                 voiced+=1
                 continue
             # Original pitched timing fixtures for missing/changed stock lines.
+            timing_tones += 1
             base = (234,312,392)[line["slot"]-1]
             for j in range(length):
                 if j % (RATE//2) == 0:
@@ -242,6 +305,15 @@ def _audio(work, plans, cancelled, episode):
                 env = min(1,beat/.015,max(0,(.125-beat)/.033), (length-j)/960)
                 dialogue[start+j] = int(env*(3800*math.sin(2*math.pi*base*t)+900*math.sin(4*math.pi*base*t)))
         for cue in plan["cues"]:
+            event = cue.get("event")
+            if event == "pop":
+                add(cue["at"]*SAMPLES_PER_FRAME, .19, lambda t: 3350*min(t/.006,1)*math.exp(-24*t)
+                    *math.sin(2*math.pi*(845*t-690*t*t)))
+                continue
+            if event == "land":
+                add(cue["at"]*SAMPLES_PER_FRAME, .26, lambda t: 4100*min(t/.005,1)*math.exp(-18*t)
+                    *math.sin(2*math.pi*(145*t-155*t*t)))
+                continue
             # The literal impact marker remains the only trigger for the chime.
             def bell(t):
                 return 5100*min(1,t/.002)*math.exp(-t*12)*(math.sin(2*math.pi*1025*t)
@@ -251,7 +323,7 @@ def _audio(work, plans, cancelled, episode):
     for name, buffer in (("dialogue.wav",dialogue),("sfx.wav",sfx),("mix.wav",mix)):
         _check(cancelled)
         _wave(work/name,buffer)
-    return 20*math.log10(max(1,max(map(abs,mix),default=0))/32768),voiced
+    return 20*math.log10(max(1,max(map(abs,mix),default=0))/32768),voiced,local_speech,timing_tones
 
 
 def _probe(ffprobe, name, path, cancelled):
@@ -343,7 +415,10 @@ def render_episode(episode: dict, quality: str, output: Path, *, cancelled=None,
     root = Path(output).resolve()
     root.mkdir(parents=True,exist_ok=True)
     complete = root/"qa.json"
-    identity = _hash([RENDERER_VERSION, quality, episode])
+    stickman = episode["environment"] in STICKMAN_STYLES
+    flite = stickman and _has_flite(ffmpeg, root, cancelled)
+    identity = _hash([RENDERER_VERSION, quality, episode, "stickman-v1", flite] if stickman
+                     else [RENDERER_VERSION, quality, episode])
     if complete.exists():
         try:
             cached = json.loads(complete.read_text(encoding="utf-8"))
@@ -382,7 +457,7 @@ def render_episode(episode: dict, quality: str, output: Path, *, cancelled=None,
         for file_format in ("srt", "vtt"):
             (work/f"captions.{file_format}").write_text(subtitle_text(captions, file_format), encoding="utf-8")
         n_cues = len(captions["generated"] if captions["track"] is None else captions["track"]["cues"])
-        peak, voiced = _audio(work,plans,cancelled,episode)
+        peak, voiced, local_speech, timing_tones = _audio(work,plans,cancelled,episode,ffmpeg,flite)
         use_clip = ["file '../checkpoints/"+key+"'" for key in names]
         (work/"clips.txt").write_text("\n".join(use_clip)+"\n",encoding="ascii")
         report({"stage":"encode"})
@@ -395,11 +470,16 @@ def render_episode(episode: dict, quality: str, output: Path, *, cancelled=None,
              cwd=work,cancelled=cancelled,label="MP4 encoding")
         _run([ffmpeg,"-nostdin","-v","error","-i","final.mp4","-frames:v","1","poster.jpg"],
              cwd=work,cancelled=cancelled,label="Poster extraction")
-        (work/"credits.txt").write_text(
+        credit = (
+            "Original offline stick-figure visuals, captions and effects by Agentic Video Editing.\n"
+            f"Bundled synthetic lines: {voiced-local_speech}; local English Flite lines: {local_speech}; timing-tone lines: {timing_tones}.\n"
+            "No online speech or video generator was used.\n"
+        ) if stickman else (
             "Original stock illustrations and synthetic timing tones by Agentic Video Editing.\n"
             "The dialogue stem uses bundled synthesized stock takes where available; other lines use timing tones.\n"
-            "The gear motion is a stylized ratio demonstration, not a physics simulation.\n",
-            encoding="utf-8")
+            "The gear motion is a stylized ratio demonstration, not a physics simulation.\n"
+        )
+        (work/"credits.txt").write_text(credit, encoding="utf-8")
         report({"stage":"verify"})
         measurement = _probe(ffprobe,"final.mp4",work,cancelled)
         video = next((s for s in measurement["streams"] if s["codec_type"]=="video"),{})
@@ -418,6 +498,9 @@ def render_episode(episode: dict, quality: str, output: Path, *, cancelled=None,
                    "syntheticDialogue":True,"syntheticSpeechLines":voiced,"checks":["ffprobe stream metadata","frame count","duration","full audio and video decode"],
                    "manualReview":["Composition, audio placement and script pacing require human review."],
                    "hashes":{name:_file_hash(work/name) for name in ARTIFACTS if name!="qa.json"}}
+        if stickman:
+            summary.update(visualRecipe=episode["environment"], fliteAvailable=flite,
+                           localFliteLines=local_speech, timingToneLines=timing_tones)
         (work/"qa.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
         _check(cancelled)
         # qa.json is the commit marker; a canceled or partial job never exposes success.
