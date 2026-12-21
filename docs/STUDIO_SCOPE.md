@@ -22,8 +22,7 @@ distinguish delivered slices from full acceptance.
   capabilities; web support for one never proves support for all three.
 - **3D:** Prefer Sculta-authored props, scenes and animation where a pinned
   workflow can actually demonstrate the required shot. Use Three.js for local
-  preview. Existing evidence proves editable prop recipes, GLB export and
-  inspection, not arbitrary skeletal animation, expressions or lip sync.
+  preview. Existing evidence proves editable prop recipes, GLB export, inspection and a fixed turntable shot, not arbitrary skeletal animation, expressions or lip sync.
   Keep the earlier Blender gear example as an optional standalone fallback for
   unsupported advanced work; never launch it implicitly. Require a visual
   result and an editable source before calling a character workflow supported.
@@ -50,7 +49,7 @@ distinguish delivered slices from full acceptance.
 | Dashboard / Projects | Projects and Renders show recent work and job state | Resource dashboard, measured hardware readings |
 | Scripts / Storyboard | Editable saved revisions and reviewed local planning | Richer scene actions and dependent-take retiming |
 | Characters / Environments | Cast slots, set IDs and bundled originals | Versioned collections, reusable actions, poses and location anchors |
-| Media / 3D Studio | Local imports and metadata; Sculta CLI plus browser GLB preview | Browser authoring, reusable actor performances, source/version management |
+| Media / 3D Studio | Local imports and metadata; Sculta CLI plus browser GLB preview and fixed VP8 turntable clip | Browser authoring, reusable actor performances, source/version management |
 | Voices | Cast slots, separate budgeted Gemini CLI takes and local WAV | Browser audition/selection and timeline binding, owner-authorized live verification |
 | Sound | Scoped library, role filters, audition and local transition presets | Native cue placement, nondestructive full mix, license evidence, Openverse and Earshot |
 | Editor | Pinned local OpenReel and its revision-bound native package | Supported agent edits and the real save/restart/export acceptance result |

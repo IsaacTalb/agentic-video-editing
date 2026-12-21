@@ -1,6 +1,6 @@
 # Sculta-first 3D props
 
-Use **Sculta before Blender** for original, solid geometric props: tokens, badges, planets, marker cones, rings, plinths, and clean product placeholders. Reuse a matching Studio Media asset first; generate a new Sculta prop only when the storyboard needs one. Sculta makes the mesh; Studio can orbit the GLB in Media, but the current offline video renderer does **not** place or animate imported GLBs. For rigs, deforming characters, keyed camera/lighting, or a finished animated 3D clip, use a separately approved 3D production path. This workflow never launches Blender automatically.
+Use **Sculta before Blender** for original, solid geometric props: tokens, badges, planets, marker cones, rings, plinths, and clean product placeholders. Reuse a matching Studio Media asset first; generate a new Sculta prop only when the storyboard needs one. Sculta makes the mesh; Studio can orbit the GLB in Media, but the current offline video renderer does **not** place or animate imported GLBs. For an isolated rotating insert, use the offline turntable below. For rigs, deforming characters or keyed camera/lighting use a separately approved 3D production path. This workflow never launches Blender automatically.
 
 ## Install once (optional)
 
@@ -30,6 +30,16 @@ Each output folder contains:
 - `preview.png`: stock static Sculta preview, not an animation.
 - `recipe.json` and `recipe.sculta`: editable JSON and generated DSL for provenance. Regenerate from JSON, not edited DSL.
 - `receipt.json`: Sculta version, dimensions/color, units, primitive count, size, preview resolution, and SHA-256 for GLB, preview and canonical JSON recipe (sorted keys, compact separators).
+
+## Make a rotating insert without Blender
+
+1. In **Media**, select an imported, validated GLB such as your Sculta prop.
+2. Click **Make turntable clip** and keep the Studio tab visible. Export uses a fixed 3D camera; your orbit and zoom do not affect it.
+3. Play the result, then **Download turntable**. In OpenReel, import that video with its native media picker. You can also import it back into the Studio media library for reuse.
+
+The result is a silent 720×1280 two-second VP8 WebM with 48 frames. Slower hardware may take longer to export; frame timing does not change. Keep the editable GLB and recipe: the downloaded video is a flattened shot. Nothing is uploaded, inserted into a timeline automatically, or generated with Blender. If the browser cannot encode, or reports a timeout/WebGL error, retry in a current desktop Chrome or Edge with the tab visible and other 3D apps idle.
+
+To exercise browser recording against a generated ring, follow the Playwright setup in `tests/studio_browser.py`, set `AVE_TEST_SCULTA_GLB` to the absolute `prop.glb` path, and run that script. It checks cancel, download, portrait dimensions, full decode, and visible frame changes.
 
 ## Recipe contract for OpenClaw
 

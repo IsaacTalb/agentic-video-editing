@@ -100,10 +100,11 @@
       "state": "active",
       "evidence": [
         "Actual pinned Sculta GLB+PNG and CPU Blender gears checked; full actor rigs pending.",
-        "Sculta is the default for props; five real GLB and PNG recipes passed."
+        "Sculta is the default for props; five real GLB and PNG recipes passed.",
+        "Actual Sculta ring imported into Chromium Media; local VP8 turntable exported and fully decoded with motion, 720×1280 and 48 frames at 24 fps."
       ],
       "pendingChecks": [
-        "Add full rigged characters and environments to Blender shot rendering"
+        "Place reusable prop footage in a Native OpenReel project; verify versioned characters, locations and rigged actions independently."
       ],
       "nextAction": "Integrate reusable props into edited shots and prove pinned characters/locations separately."
     },
@@ -111,7 +112,8 @@
       "id": "08",
       "state": "active",
       "evidence": [
-        "Cancellation, checkpoint reuse, dimensions and full decoder probes tested."
+        "Cancellation, checkpoint reuse, dimensions and full decoder probes tested.",
+        "Sculta prop turntable has bounded/cancelable browser-local capture and fixed frame timestamps; no Blender required."
       ],
       "pendingChecks": [
         "Extend resume to Blender frame sequences and verify device handling"
@@ -159,7 +161,8 @@
       "state": "active",
       "evidence": [
         "Draft, standard and 1080×1920 proof decoded; portable master packaging still open.",
-        "Exact portable project revision transfers across managed roots with linked media validation."
+        "Exact portable project revision transfers across managed roots with linked media validation.",
+        "Default loopback 18790 served a 7.916667 s, 190-frame 720×1280 offline MP4 with AAC 48 kHz and full decode."
       ],
       "pendingChecks": [
         "Final clean/burned masters, full visual/audio signoff and integrated rights review."

@@ -8,10 +8,13 @@ From the repository root after building apps/studio/dist:
 Set AVE_TEST_CHROMIUM to use a specific local Chromium executable.
 Set AVE_SCREENSHOTS to write demo-only screenshots to a directory.
 Set AVE_TEST_ONLY=planner to run only the stubbed model proposal flow.
+Set AVE_TEST_SCULTA_GLB to a generated GLB to exercise 3D capture and decode.
+Optional AVE_TEST_TURNTABLE_OUTPUT must name a new directory for the demo clip.
 """
 from pathlib import Path
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -51,6 +54,61 @@ def check_planner(page, origin):
     expect(page.get_by_role("heading", name="Script", exact=True)).to_be_visible()
     expect(page.get_by_label("Project title")).to_have_value("Reviewed planner project")
     print("Local planner UI acceptance passed: model discovery, stubbed generation, review/edit, explicit persistence.")
+
+
+def verify_turntable(page, folder):
+    # The media is rendered in the real viewer and downloaded with a browser click.
+    button = page.get_by_role("button", name="Make turntable clip", exact=True)
+    expect(button).to_be_enabled()
+    button.click()
+    expect(page.get_by_role("button", name="Cancel recording", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Cancel recording", exact=True).click()
+    expect(page.get_by_text("Recording canceled.", exact=True)).to_be_visible()
+    expect(page.get_by_role("link", name="Download turntable", exact=False)).to_have_count(0)
+    expect(button).to_be_enabled()
+    button.click()
+    download = page.get_by_role("link", name="Download turntable", exact=False)
+    try:
+        expect(download).to_be_visible(timeout=185000)
+    except AssertionError as exc:
+        detail = page.locator(".model").inner_text()
+        raise AssertionError(f"Turntable did not produce a download: {detail}") from exc
+    with page.expect_download() as capture:
+        download.click()
+    artifact = capture.value
+    assert artifact.suggested_filename == "turntable.webm"
+    file = folder / artifact.suggested_filename
+    artifact.save_as(file)
+    probe = json.loads(subprocess.check_output([
+        "ffprobe", "-v", "error", "-count_frames", "-show_streams", "-show_format", "-of", "json", str(file)
+    ]))
+    assert len(probe["streams"]) == 1, probe
+    video = probe["streams"][0]
+    assert (video["width"], video["height"]) == (720, 1280), video
+    assert int(video["nb_read_frames"]) == 48, video
+    end = float(probe["format"]["duration"])
+    assert abs(end - 2) < 1 / 24 + .002, probe
+    # framemd5 decodes all frames. Distinct, separated frames prove the prop moved.
+    frame_data = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-xerror", "-i", str(file), "-vsync", "0", "-f", "framemd5", "-"
+    ], text=True)
+    hashes = [row.rsplit(",", 1)[-1].strip() for row in frame_data.splitlines() if row and not row.startswith("#")]
+    assert len(hashes) == int(video["nb_read_frames"]) and len(set(hashes)) >= 30
+    samples = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-xerror", "-i", str(file), "-vf",
+        r"select=eq(n\,6)+eq(n\,18),scale=36:64", "-vsync", "0",
+        "-frames:v", "2", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"
+    ])
+    stride = 36 * 64 * 3
+    assert len(samples) == stride * 2
+    first, second = samples[:stride], samples[stride:]
+    assert sum(abs(x-y) > 35 for x, y in zip(first, second)) >= 60, "The clip appears static or empty."
+    if output := os.environ.get("AVE_TEST_TURNTABLE_OUTPUT"):
+        destination = Path(output)
+        destination.mkdir(parents=True, exist_ok=False)
+        shutil.copyfile(file, destination / artifact.suggested_filename)
+    print(f"Turntable: {video['codec_name']} {video['width']}x{video['height']}, {len(hashes)} decoded frames, {end:.3f} s.")
+
 
 
 def run():
@@ -100,7 +158,10 @@ def run():
                     expect(page.get_by_role("button", name="Fit / reset view", exact=True)).to_be_enabled(timeout=20000)
                     expect(page.locator(".model-canvas canvas")).to_have_count(1)
                     page.get_by_role("button", name="Turntable", exact=True).click()
-                    expect(page.get_by_role("button", name="Stop turntable", exact=True)).to_be_visible()
+                    end_preview=page.get_by_role("button", name="Stop turntable", exact=True)
+                    expect(end_preview).to_be_visible()
+                    end_preview.click()
+                    verify_turntable(page, data)
                     print("Sculta GLB browser acceptance: import, interactive WebGL preview and turntable.")
                     browser.close()
                     return

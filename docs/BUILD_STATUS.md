@@ -47,6 +47,11 @@ The improved A Little Space example is available from Projects as an editable co
 The repository includes a workspace-scoped OpenClaw skill, independent social-video briefs, examples and a no-server CLI preflight. It checks hook variants, frame timing, a planned payoff, missing media, claim/source evidence and rights/attribution declarations. The checker does not validate the truth or license of a declaration, analyze a finished video, or predict engagement. Actual OpenClaw skill loading on the laptop, native OpenReel export and new subject generation remain separate.
 
 
+### Rechecked local launcher and preview
+
+- The isolated Studio served `127.0.0.1:18790`. Its standard offline demo produced a 7.916667-second, 190-frame 720×1280 H.264/AAC MP4 with 48 kHz audio and four subtitle cues, and passed full decode. The launcher stopped just that test instance.
+- An actual Sculta ring was imported in Chromium, orbited, exported to a VP8 WebM, and fully decoded at 720×1280 with 48 frames and visible motion. Cancellation was exercised. This is browser-local prop footage, not a rigged character pass or a native timeline import test.
+
 ### Portable revision transfer
 
 - The scoped CLI snapshot test exported to a spaced Unicode path, refused overwrite, imported into a fresh data store and reopened the exact episode after restart. API tests also checked the saved OpenReel package and explicitly selected originals byte-for-byte. [Windows and Ubuntu passed](https://github.com/IsaacTalb/agentic-video-editing/actions/runs/50727705438).
@@ -54,7 +59,7 @@ The repository includes a workspace-scoped OpenClaw skill, independent social-vi
 
 ### Production asset workflows
 
-- Sculta is the primary prop modeler; reviewed presets produce validated, reusable GLBs and static previews. Media previews current assets; the stock video renderer does not animate arbitrary GLBs.
+- Sculta is the primary prop modeler; reviewed presets produce validated, reusable GLBs and static previews. Media previews current assets and can export a fixed portrait prop turntable clip. The stock storyboard renderer does not animate arbitrary GLBs.
 - Gemini CLI planning is offline and the provider is disabled by default. Live generation is opt-in, budgeted, and supplies local WAV takes for editorial review. No real Gemini call was made in this verification.
 - Transition SFX are original local 48 kHz WAV presets with explicit cut anchors. The Sound workspace can filter, audition, measure, and download originals. Importing a cue does not automatically change a timeline.
 - Launcher waits for its owned log and installation lock to close before reporting shutdown. Hosted Windows workflow remains separate from on-device validation.

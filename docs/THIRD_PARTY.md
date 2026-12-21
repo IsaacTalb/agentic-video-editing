@@ -5,6 +5,7 @@
 - [Sculta](https://github.com/wrong-nebula/sculta) is a separately installed optional GPL-3.0-or-later process. See its upstream license and the pinned local adapter. No binary is vendored.
 - [Faster-Whisper](https://github.com/SYSTRAN/faster-whisper) is optional; check the license of separately downloaded model weights. No model weights are included.
 - [Google Gemini speech](https://ai.google.dev/gemini-api/docs/speech-generation) is a separate hosted service. The offline build makes no calls. [LM Studio](https://lmstudio.ai/docs/developer/openai-compat) is a separate optional local application and is not modified by setup.
+- [webm-muxer 5.1.4](https://www.npmjs.com/package/webm-muxer/v/5.1.4) (MIT) packages Studio’s local VP8 turntable frames. It is a pinned muxer, not an encoder or network service.
 - React, Vite, Three.js, FastAPI, SQLite, Pillow and their dependencies retain their upstream licenses. Package manifests and lockfiles list the runtime dependencies.
 - The committed example episodes and generated preview artwork are original fixtures. Synthetic dialogue in an offline test is not a real recording. Do not assume rights to any files added later.
 
