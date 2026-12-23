@@ -29,7 +29,24 @@ SOUNDS = {
         Sound("air-swish", 0.48, 0.25, "Motion cut; start before the cut", 223),
         Sound("low-impact", 0.70, 0.012, "Payoff or logo hit; avoid over speech", 327),
         Sound("short-riser", 1.60, 1.50, "Build into a reveal; start well before it", 429),
+        Sound("slice", 0.32, 0.11, "Fast blade cut", 511),
+        Sound("broken", 0.56, 0.01, "Dry crack and descending debris", 512),
+        Sound("pieces", 0.82, 0.01, "Small fragments scattering", 513),
+        Sound("happy", 0.75, 0.01, "Bright major lift", 601),
+        Sound("sad", 1.35, 0.01, "Falling minor sigh", 602),
+        Sound("enjoy", 0.94, 0.01, "Playful bounce", 603),
+        Sound("excite", 0.87, 0.01, "Quick ascending run", 604),
+        Sound("wonder", 1.52, 0.01, "Floating bell reveal", 605),
     )
+}
+
+
+CHIMES = {
+    "happy": (523, 659, 784),
+    "sad": (392, 311, 262),
+    "enjoy": (440, 659, 554, 880),
+    "excite": (330, 440, 554, 659, 880, 1109),
+    "wonder": (523, 784, 1175, 1568),
 }
 
 
@@ -56,6 +73,27 @@ def synthesize(sound: Sound) -> bytes:
             amp = 0.0 if t < sound.anchor else math.exp(-d * 7)
             phase = 48 * d + 2.8 * (1 - math.exp(-d * 17))
             signal = amp * (0.82 * math.sin(TAU * phase) + 0.18 * air * math.exp(-d * 75))
+        elif sound.name == "slice":
+            signal = math.exp(-((t - sound.anchor) / 0.045) ** 2) * (
+                white - mid + 0.25 * math.sin(TAU * (3000 * t - 6400 * t * t)))
+        elif sound.name in ("broken", "pieces"):
+            crack = sound.name == "broken"
+            signal = 0.0
+            for n, delay in enumerate((0, .019, .048, .095, .17, .28, .43, .60)):
+                age = t - sound.anchor - delay * (.55 if crack else 1)
+                if age >= 0:
+                    freq = (390 if crack else 2300) * (1 + (n * 7 % 5) / 4)
+                    signal += math.exp(-age * (50 if crack else 25)) / (1 + n * .22) * (
+                        (white if crack else air) + .45 * math.sin(TAU * freq * age))
+        elif sound.name in CHIMES:
+            notes = CHIMES[sound.name]
+            signal = 0.0
+            for n, freq in enumerate(notes):
+                age = t - sound.anchor - n * .7 * sound.duration / len(notes)
+                if age >= 0:
+                    phase = TAU * freq * age
+                    signal += min(1, age * 180) * math.exp(-6 * age / sound.duration) * (
+                        math.sin(phase) + .24 * math.sin(2.01 * phase))
         else:
             amp = min(t / sound.anchor, 1) ** 2 * math.exp(-d * 32)
             phase = 180 * t + 210 * t * t

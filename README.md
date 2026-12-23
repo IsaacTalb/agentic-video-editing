@@ -19,6 +19,7 @@ Open the printed URL. In **Projects**, choose **Open editable example** to load 
 - [OpenClaw instructions](docs/OPENCLAW.md)
 - [Shorts producer skill](skills/shorts-producer/SKILL.md) and [social-video playbook](docs/SHORTS_PLAYBOOK.md)
 - [OpenReel build and editing](docs/OPENREEL.md)
+- [Offline 3D shorts with Burmese/English captions](docs/MOTION.md)
 - [Sculta-first 3D props](docs/SCULTA_WORKFLOW.md), [Gemini voice takes](docs/GEMINI_WORKFLOW.md), and [short transition sounds](docs/SOUND_WORKFLOW.md)
 - [Build status and actual verification](docs/BUILD_STATUS.md)
 - [Product contract and remaining acceptance checks](docs/PRODUCT_SPEC.md)

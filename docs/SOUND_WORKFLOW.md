@@ -8,7 +8,9 @@ Make original mono 48 kHz WAVs locally with Python, without a key, network, samp
 .\studio.cmd sfx generate --preset air-swish --out-dir ".\single-sound"
 ```
 
-The pack includes four WAV files and `sfx-manifest.json`. Use a new output directory if files already exist; the command never replaces them. Generated files are original procedural synthesis from seeded oscillators and noise, not stock audio or assets copied from another library. Keep the manifest with your pack so the source and timing stay clear. Keep generated working media in your local media folders rather than committing it.
+The pack includes 12 WAV files and `sfx-manifest.json`. Use a new directory; files are never replaced. These are original procedural sounds made with seeded oscillators and noise. Keep the manifest with your local pack and generated audio out of Git.
+
+In addition to the four transitions below, use **slice** for a blade sweep, **broken** for a crack, **pieces** for scattering fragments, and **happy**, **sad**, **enjoy**, **excite** or **wonder** for musical accents. Use the exact lowercase names in [motion shots](MOTION.md).
 
 | Sound | Length | Placement | Best for |
 | --- | --- | --- | --- |

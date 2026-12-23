@@ -1,0 +1,6 @@
+[
+  {"scene":"solid","title":"ONE CUBE?","caption":"ဒါက တုံးတစ်တုံးတည်းလား။","seconds":1.6,"sfx":"soft-click","hit":0.12},
+  {"scene":"explode","title":"27 PIECES","caption":"Three layers of nine.","seconds":1.9,"sfx":"slice","hit":0.24},
+  {"scene":"orbit","title":"THE CORE","caption":"အလယ်က တစ်တုံးကို တွေ့လား။","seconds":2.0,"sfx":"wonder","hit":0.3},
+  {"scene":"assemble","title":"BACK TO ONE","caption":"Same pieces. New perspective.","seconds":1.9,"sfx":"happy","hit":0.68}
+]

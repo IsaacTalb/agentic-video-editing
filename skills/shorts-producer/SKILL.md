@@ -18,6 +18,12 @@ For a plan-only request, stop after a checked brief and storyboard. If a device 
 
 ## Production assets
 
+For cube assembly, separation or orbit shots, follow docs/MOTION.md. Use the
+fixed local renderer and JSON shot list, not generated JavaScript. Pair each
+approved dialogue take with one shot. Select cues from the SFX manifest.
+Review the decoded sheet, movement, Burmese glyphs and actual speech before
+calling a cut finished. A playback copy is never proof of new animation.
+
 Prefer Sculta for reusable geometric props. Use the restricted Studio
 `props` command and preview its GLB before import; never execute generated
 DSL or start Blender as a fallback. For a named transition cue, use the

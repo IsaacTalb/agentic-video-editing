@@ -1,5 +1,11 @@
 {
   "schemaVersion": 1,
+  "motionPreview": {
+    "evidence": "docs/BUILD_STATUS.md",
+    "frames": 341,
+    "renderer": "Intel D3D11",
+    "pendingChecks": ["Live Gemini Burmese and English audition", "NVIDIA benchmark"]
+  },
   "lastTestedCommit": "eb861f7a99eba49a18e509491fb31f51c6556d20",
   "currentPhase": "01",
   "windowsVerified": false,

@@ -1,0 +1,12 @@
+{
+  "cast": {
+    "1": {"voice":"Kore","language":"my-MM","direction":"Natural conversational Burmese, clear and curious, no introduction."},
+    "2": {"voice":"Kore","language":"en-US","direction":"Same curious narrator, natural speed, emphasize twenty-seven."}
+  },
+  "lines": [
+    {"slot":1,"text":"ဒါက တုံးတစ်တုံးတည်းလား။"},
+    {"slot":2,"text":"Look closer. There are twenty-seven pieces."},
+    {"slot":1,"text":"အလယ်က တစ်တုံးကို တွေ့လား။"},
+    {"slot":2,"text":"Bring them together. One cube again."}
+  ]
+}

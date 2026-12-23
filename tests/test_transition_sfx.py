@@ -17,7 +17,9 @@ class TransitionSoundTests(unittest.TestCase):
             one, two = Path(directory) / "one", Path(directory) / "two"
             manifest = cli.export(list(cli.SOUNDS.values()), one, manifest=True)
             cli.export(list(cli.SOUNDS.values()), two, manifest=True)
-            self.assertEqual(len(manifest), 4)
+            self.assertEqual({r["name"] for r in manifest}, {
+                "soft-click", "air-swish", "low-impact", "short-riser", "slice", "broken",
+                "pieces", "happy", "sad", "enjoy", "excite", "wonder"})
             self.assertEqual(json.loads((one / "sfx-manifest.json").read_text())["sounds"], manifest)
             for record in manifest:
                 with self.subTest(record=record["name"]):
@@ -48,7 +50,7 @@ class TransitionSoundTests(unittest.TestCase):
     def test_json_lists_and_generates_one(self):
         with contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(cli.main(["list", "--json"]), 0)
-        self.assertEqual(len(json.loads(output.getvalue())["sounds"]), 4)
+        self.assertEqual(len(json.loads(output.getvalue())["sounds"]), len(cli.SOUNDS))
         with tempfile.TemporaryDirectory() as directory:
             with contextlib.redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(cli.main(["generate", "--preset", "soft-click", "--out-dir", directory, "--json"]), 0)

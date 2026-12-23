@@ -1,5 +1,14 @@
 # Build status
 
+### Optional 3D motion CLI — Windows, 2026-12-23
+
+Four-shot [cube fixture](MOTION.md): 341 decoded frames, 1080×1920 H.264
+30 fps, AAC, 11.40 s container, −13.9 LUFS, Intel D3D11. Local synthetic English
+voice and Burmese/English captions. Checked decoded sheet and motion per shot.
+54 Python tests passed, 3 skipped (Sculta and Flite); 3 launcher smokes and
+Chromium Studio acceptance passed. No live Gemini, RTX benchmark or native
+OpenReel round-trip in this check. This is not full release acceptance.
+
 The offline Studio works. Full v1 acceptance is still in progress. The production brief and every acceptance target are in [PRODUCT_SPEC.md](PRODUCT_SPEC.md). No app has been hosted and no changes were made to OpenClaw. See the [expanded scope crosswalk](STUDIO_SCOPE.md) for the requested tools, tabs and remaining acceptance checks.
 
 | Phase | Delivered in this milestone | What remains |

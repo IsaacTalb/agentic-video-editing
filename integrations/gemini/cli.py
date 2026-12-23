@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from dataclasses import dataclass
 import json
 import os
@@ -127,6 +128,7 @@ def _generate(args, lines, ledger, model, enabled, budget, plan):
         with (batch / wav).open("xb") as dest:
             dest.write(take.editing_wav)
         manifest["takes"].append({"line": index, "slot": line.slot, "file": wav, "cached": take.cached,
+                                  "sha256": hashlib.sha256(take.editing_wav).hexdigest(),
                                   "sample_rate": 48000, "source_sample_rate": take.original_sample_rate,
                                   "duration_seconds": round(take.duration_seconds, 6)})
         _write_json(batch / "manifest.json", manifest)
